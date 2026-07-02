@@ -90,6 +90,11 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
         self.line_width_spin.setRange(1, 100)
         self.line_width_spin.setValue(int(settings.get("line_width", 1)))
 
+        self.plot_title_edit = QtWidgets.QLineEdit(
+            str(settings.get("plot_title", "")),
+            self,
+        )
+        self.plot_title_edit.setClearButtonEnabled(True)
         self.x_axis_title_edit = QtWidgets.QLineEdit(
             str(settings.get("x_axis_title", "")),
             self,
@@ -105,6 +110,7 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
         form.addRow("Plot option", self.mode_combo)
         form.addRow("Marker size", self.marker_size_spin)
         form.addRow("Line width", self.line_width_spin)
+        form.addRow("Chart title", self.plot_title_edit)
         form.addRow("X-axis title", self.x_axis_title_edit)
         form.addRow("Y-axis title", self.y_axis_title_edit)
 
@@ -126,6 +132,7 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
             "mode": cast(FigureMode, self.mode_combo.currentData()),
             "marker_size": self.marker_size_spin.value(),
             "line_width": self.line_width_spin.value(),
+            "plot_title": self.plot_title_edit.text(),
             "x_axis_title": self.x_axis_title_edit.text(),
             "y_axis_title": self.y_axis_title_edit.text(),
         }
@@ -348,6 +355,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def _setup_hover_toolbar(self) -> None:
         self.hover_toolbar.setObjectName("BaseFigureWidgetHoverToolbar")
         self.hover_toolbar.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.hover_toolbar.setAutoFillBackground(True)
 
         layout = QtWidgets.QHBoxLayout(self.hover_toolbar)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -409,8 +417,27 @@ class BaseFigureWidget(QtWidgets.QWidget):
         size = self.hover_toolbar.sizeHint()
         self.hover_toolbar.resize(size)
         margin = 8
-        x = max(margin, self.width() - size.width() - margin)
-        y = margin
+
+        # Default fallback: widget bottom-right
+        chart_right = self.width()
+        chart_bottom = self.height()
+
+        # Use the ViewBox bottom-right so the toolbar tracks the actual chart
+        # corner even when an x-axis title (or y-axis title) shifts the plot area.
+        try:
+            vb = self.plot.getViewBox()
+            if vb is not None:
+                br_scene = vb.sceneBoundingRect().bottomRight()
+                br_plot = self.plot.mapFromScene(br_scene)
+                br_global = self.plot.mapToGlobal(br_plot)
+                br_local = self.mapFromGlobal(br_global)
+                chart_right = br_local.x()
+                chart_bottom = br_local.y()
+        except Exception:
+            pass
+
+        x = max(margin, chart_right - size.width() - margin)
+        y = max(margin, chart_bottom - size.height() - margin)
         self.hover_toolbar.move(x, y)
 
     def _sync_hover_toolbar_buttons(self) -> None:

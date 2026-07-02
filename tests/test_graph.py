@@ -322,6 +322,7 @@ def test_figure_options_dialog_reads_and_returns_settings(
             "mode": "markers",
             "marker_size": 8,
             "line_width": 3,
+            "plot_title": "Signal preview",
             "x_axis_title": "Time",
             "y_axis_title": "Amplitude",
         }
@@ -331,12 +332,14 @@ def test_figure_options_dialog_reads_and_returns_settings(
     assert dialog.mode_combo.currentData() == "markers"
     assert dialog.marker_size_spin.value() == 8
     assert dialog.line_width_spin.value() == 3
+    assert dialog.plot_title_edit.text() == "Signal preview"
     assert dialog.x_axis_title_edit.text() == "Time"
     assert dialog.y_axis_title_edit.text() == "Amplitude"
 
     dialog.mode_combo.setCurrentIndex(dialog.mode_combo.findData("lines+markers"))
     dialog.marker_size_spin.setValue(12)
     dialog.line_width_spin.setValue(5)
+    dialog.plot_title_edit.setText("Test results")
     dialog.x_axis_title_edit.setText("Distance")
     dialog.y_axis_title_edit.setText("Force")
 
@@ -344,6 +347,7 @@ def test_figure_options_dialog_reads_and_returns_settings(
         "mode": "lines+markers",
         "marker_size": 12,
         "line_width": 5,
+        "plot_title": "Test results",
         "x_axis_title": "Distance",
         "y_axis_title": "Force",
     }
@@ -365,6 +369,7 @@ def test_hover_toolbar_plot_options_applies_accepted_dialog(
             "mode": "lines+markers",
             "marker_size": 10,
             "line_width": 4,
+            "plot_title": "Run summary",
             "x_axis_title": "Elapsed time",
             "y_axis_title": "Temperature",
         },
@@ -375,6 +380,7 @@ def test_hover_toolbar_plot_options_applies_accepted_dialog(
     assert figure.mode == "lines+markers"
     assert figure.marker_size == 10
     assert figure.line_width == 4
+    assert figure.plot_title == "Run summary"
     assert figure.x_axis_title == "Elapsed time"
     assert figure.y_axis_title == "Temperature"
 

@@ -5,7 +5,7 @@ QWidget[pyqtWidgetKitRole="base-figure-plot"] {
 }
 
 QWidget#BaseFigureWidgetHoverToolbar {
-    background-color:   rgba(255, 255, 255, 220);
+    background-color:   rgb(255, 255, 255);
     border-radius:      4px;
 }
 
