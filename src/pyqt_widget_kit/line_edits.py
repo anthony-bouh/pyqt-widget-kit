@@ -92,8 +92,8 @@ class RegexLineEdit(QtWidgets.QFrame):
         self.setFixedHeight(COMPACT_CONTROL_HEIGHT)
 
         layout = QtWidgets.QHBoxLayout()
-        layout.setContentsMargins(1, 0, 1, 0)
-        layout.setSpacing(1)
+        layout.setContentsMargins(2, 0, 2, 0)
+        layout.setSpacing(2)
 
         self._line_edit = QtWidgets.QLineEdit()
         self._line_edit.setFixedHeight(COMPACT_CONTROL_HEIGHT)
