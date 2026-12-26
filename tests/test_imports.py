@@ -18,9 +18,10 @@ def test_public_widgets_import() -> None:
 def test_resource_path_resolves_packaged_icon() -> None:
     from pyqt_widget_kit import resource_path
 
-    icon_path = Path(resource_path("ico/folder.png"))
-    assert icon_path.name == "folder.png"
-    assert icon_path.exists()
+    for path in ("svg/folder.svg", "svg/dummy.svg", "svg/file-icons/color/file-pdf.svg"):
+        icon_path = Path(resource_path(path))
+        assert icon_path.name == Path(path).name
+        assert icon_path.is_file()
 
 
 def test_stylesheets_are_available() -> None:
@@ -33,7 +34,9 @@ def test_stylesheets_are_available() -> None:
     assert widgets_stylesheet.name == "widgets.qss"
     assert widgets_stylesheet.exists()
 
-    assert "RegexLineEdit" in load_stylesheet("widgets.qss")
-    assert 'pyqtWidgetKitRole="base-figure-plot"' in load_stylesheet("widgets.qss")
+    stylesheet = load_stylesheet("widgets.qss")
+    assert 'InputFrame[invalid="true"]' in stylesheet
+    assert "PillButton:checked" in stylesheet
+    assert 'pyqtWidgetKitRole="base-figure-plot"' in stylesheet
     assert "BaseFigureWidgetHoverToolbar" in load_stylesheet("widgets.qss")
-    assert "RegexLineEdit" in load_stylesheets("widgets.qss")
+    assert load_stylesheets("widgets.qss") == stylesheet

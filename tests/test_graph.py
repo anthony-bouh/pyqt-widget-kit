@@ -7,7 +7,9 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtGui, QtWidgets
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
 import pyqtgraph as pg
 
 import pyqt_widget_kit.graph as graph_module
@@ -102,6 +104,105 @@ def test_add_dataset_removes_curve_if_set_data_fails(
 
     assert figure.curves == []
     assert figure.plot.listDataItems() == []
+
+
+def test_auto_range_restores_full_visible_series_in_one_click(figure, qapp):
+    figure.show()
+    x = np.linspace(0, 8, 400)
+    figure.add_dataset(x**2, x=x)
+    figure.add_dataset([2000, 3000], x=[10, 11], visible=False)
+    figure.set_ranges(x=(3, 5), y=(9, 25))
+    qapp.processEvents()
+    figure.toolbar_buttons["auto_range"].click()
+    x_range, y_range = figure.plot.viewRange()
+    assert x_range[0] <= 0 and 8 <= x_range[1] < 10
+    assert y_range[0] <= 0 and 64 <= y_range[1] < 100
+
+
+@pytest.mark.parametrize("fixed_axis", [0, 1])
+def test_auto_range_leaves_fixed_axis_alone(figure, fixed_axis):
+    figure.add_dataset([1, 5, 3])
+    figure.set_ranges(x=(10, 20), y=(10, 20))
+    figure.auto_range(x=fixed_axis != 0, y=fixed_axis != 1)
+    ranges = figure.plot.viewRange()
+    assert ranges[fixed_axis] == pytest.approx((10, 20))
+    assert ranges[1 - fixed_axis][0] <= 1 and ranges[1 - fixed_axis][1] >= 2
+
+
+def test_unordered_samples_stay_in_input_order_when_zoomed(figure, qapp):
+    figure.show()
+    curve = figure.add_dataset([10, 20, 30, 40, 50, 60])
+    figure.update_curve(curve, x=[1, 4, 2, 6, 3, 5])
+    figure.set_ranges(x=(2.5, 4.5), y=(0, 70))
+    qapp.processEvents()
+    x, y = curve.getData()
+    assert [(a, b) for a, b in zip(x, y) if 2.5 <= a <= 4.5] == [(4, 20), (3, 50)]
+    figure.auto_range()
+    assert figure.plot.viewRange()[0][0] <= 1
+    assert figure.plot.viewRange()[0][1] >= 6
+
+
+def test_trace_name_and_style_survive_removing_another_trace(figure):
+    first = figure.add_dataset([1, 2])
+    second = figure.add_dataset([2, 3])
+    original_pen = QtGui.QPen(second.opts["pen"])
+    figure.remove_curve(first)
+    third = figure.add_dataset([3, 4])
+    figure.apply_settings({"mode": "lines+markers"})
+    assert figure.get_curve("Trace 2") is second
+    assert figure.get_curve(third.name()) is third
+    assert second.opts["pen"] == original_pen
+    assert third.opts["pen"].color() != original_pen.color()
+    assert third.opts["symbol"] != second.opts["symbol"]
+
+
+def test_log_mode_only_restores_clipping_for_ordered_curves(figure):
+    sorted_curve = figure.add_dataset([1, 2, 3])
+    path = figure.add_dataset([1, 2, 3], x=[1, 3, 2])
+    figure.set_log_mode(x=True)
+    assert not sorted_curve.opts["clipToView"] and not path.opts["clipToView"]
+    figure.set_log_mode()
+    assert sorted_curve.opts["clipToView"] and not path.opts["clipToView"]
+
+
+def test_narrow_toolbar_is_accessible_from_keyboard(figure, qapp):
+    figure.add_dataset([1, 2, 3])
+    figure.resize(240, 280)
+    figure.show()
+    figure.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(figure, Qt.Key.Key_T, Qt.KeyboardModifier.AltModifier)
+    qapp.processEvents()
+    assert figure.toolbar_buttons["auto_range"].hasFocus()
+    assert figure.rect().contains(figure.hover_toolbar.geometry())
+    assert figure._overflow_button.isVisible()
+    for _ in figure.toolbar_buttons:
+        if figure._overflow_button.hasFocus():
+            break
+        QTest.keyClick(qapp.focusWidget(), Qt.Key.Key_Tab)
+    assert figure._overflow_button.hasFocus()
+    QTest.keyClick(figure._overflow_button, Qt.Key.Key_Space)
+    menu = figure._overflow_menu
+    hidden = [button.toolTip() for button in figure.toolbar_buttons.values() if button.isHidden()]
+    assert [action.text() for action in menu.actions() if not action.isSeparator()] == hidden
+    assert menu.actions()[-1].text() == "Clear curves"
+    menu.setActiveAction(menu.actions()[-1])
+    QTest.keyClick(menu, Qt.Key.Key_Return)
+    assert not figure.curves
+
+
+def test_png_export_writes_image_and_restores_styles(figure, qapp, tmp_path):
+    figure.show()
+    figure.add_dataset([1, 2])
+    curve = figure.add_dataset([2, 1])
+    qapp.processEvents()
+    pen = QtGui.QPen(curve.opts["pen"])
+    alpha = figure.grid_alpha
+    path = str(tmp_path / "figure.png")
+    figure.to_png(path)
+    assert QtGui.QImage(path).width() == 1920
+    assert curve.opts["pen"] == pen
+    assert figure.grid_alpha == alpha
 
 
 def test_empty_ranges_and_regions_do_not_crash(figure: BaseFigureWidget) -> None:

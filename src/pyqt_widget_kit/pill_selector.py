@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, QRect, QSignalBlocker, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QLayout, QLayoutItem, QPushButton, QSizePolicy, QStyle, QWidget
 
 SelectionMode = Literal["single", "multi"]
@@ -129,7 +129,7 @@ class FlowLayout(QLayout):
             actual_spacing_y = spacing if spacing >= 0 else layout_spacing_y
 
             next_x = x + item.sizeHint().width() + actual_spacing_x
-            if next_x - actual_spacing_x > rect.right() and line_height > 0:
+            if next_x - actual_spacing_x > rect.right() + 1 and line_height > 0:
                 x = rect.x()
                 y = y + line_height + actual_spacing_y
                 next_x = x + item.sizeHint().width() + actual_spacing_x
@@ -153,10 +153,14 @@ class PillButton(QPushButton):
     def __init__(self, text: str, parent: QWidget | None = None) -> None:
         super().__init__(text, parent)
         self.setCheckable(True)
+        self.setProperty("selected", False)
+        self.toggled.connect(self._sync_selection)
         self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
 
     def set_selected(self, selected: bool) -> None:
         self.setChecked(selected)
+
+    def _sync_selection(self, selected: bool) -> None:
         self.setProperty("selected", selected)
         _refresh_style(self)
 
@@ -250,7 +254,7 @@ class PillSelector(QWidget):
         return QSize(width, self.heightForWidth(width))
 
     def minimumSizeHint(self) -> QSize:
-        return self._layout.minimumSize()
+        return self._layout.minimumSize().grownBy(self.contentsMargins())
 
     def selected_pills(self) -> list[str]:
         """Returns a list of currently selected pills."""
@@ -258,18 +262,14 @@ class PillSelector(QWidget):
 
     def set_selected_pills(self, pills: list[str]) -> None:
         """Sets the selection state for the given pills."""
-        self.blockSignals(True)
-
-        effective_pills = pills[:1] if self._selection_mode == "single" and len(pills) > 1 else pills
-
-        for pill, btn in self._pills.items():
-            selected = pill in effective_pills
-            btn.setChecked(selected)
-            btn.setProperty("selected", selected)
-            _refresh_style(btn)
-
-        self.blockSignals(False)
-        self.selectionChanged.emit(self.selected_pills())
+        before = self.selected_pills()
+        selected = set(pills[:1] if self._selection_mode == "single" else pills)
+        with QSignalBlocker(self):
+            for pill, btn in self._pills.items():
+                btn.setChecked(pill in selected)
+        after = self.selected_pills()
+        if after != before:
+            self.selectionChanged.emit(after)
 
     def clear_selection(self) -> None:
         """Deselects all pills."""
@@ -278,17 +278,10 @@ class PillSelector(QWidget):
     def _on_pill_toggled(self, pill: str, checked: bool) -> None:
         """Internal handler for pill button toggle events."""
         if checked and self._selection_mode == "single":
-            self.blockSignals(True)
-            for value, btn in self._pills.items():
-                if value != pill:
-                    btn.setChecked(False)
-                    btn.setProperty("selected", False)
-                    _refresh_style(btn)
-            self.blockSignals(False)
-
-        btn = self._pills[pill]
-        btn.setProperty("selected", checked)
-        _refresh_style(btn)
+            with QSignalBlocker(self):
+                for value, btn in self._pills.items():
+                    if value != pill:
+                        btn.setChecked(False)
 
         self.selectionChanged.emit(self.selected_pills())
 

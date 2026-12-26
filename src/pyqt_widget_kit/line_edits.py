@@ -6,14 +6,12 @@ from dataclasses import dataclass
 from typing import Any, List, Optional, Pattern
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 
-from .buttons import DEFAULT_ICON_BUTTON_SIZE, DEFAULT_ICON_SIZE, IconButton
-from .resources import resource_path
+from ._input_frame import InputFrame
+from .buttons import IconButton
 
-COMPACT_CONTROL_HEIGHT = DEFAULT_ICON_BUTTON_SIZE
-COMPACT_ICON_SIZE = DEFAULT_ICON_SIZE
+_REGEX_ERRORS = (re.error, OverflowError, RecursionError)
 
 
 # Operators for string filter parsing/evaluation
@@ -45,7 +43,7 @@ class Condition:
     value_pattern: Optional[Pattern] = None
 
 
-class RegexLineEdit(QtWidgets.QFrame):
+class RegexLineEdit(InputFrame):
     """
     Composite line edit with regex-aware validation, toggles, and signals.
     
@@ -85,79 +83,61 @@ class RegexLineEdit(QtWidgets.QFrame):
         self._case_sensitive = True
         self._multi_regex_enabled = multi_regex_enabled
         self._example = ''
-        self._forced_invalid = False
-
-        self.setObjectName('RegexLineEdit')
-        self.setProperty('focused', False)
-        self.setFixedHeight(COMPACT_CONTROL_HEIGHT)
-
-        layout = QtWidgets.QHBoxLayout()
-        layout.setContentsMargins(2, 0, 2, 0)
-        layout.setSpacing(2)
-
-        self._line_edit = QtWidgets.QLineEdit()
-        self._line_edit.setFixedHeight(COMPACT_CONTROL_HEIGHT)
-        self._line_edit.installEventFilter(self)
+        self._forced_error = ""
+        layout = self.layout()
         self._line_edit.textChanged.connect(self._handle_text_change)
-        layout.addWidget(self._line_edit)
 
-        self._button_case = IconButton(icon=resource_path('ico/case.png'), tooltip='Match case enabled.')
+        self._button_case = IconButton("svg/letter-case.svg", "Match case enabled.")
         self._button_case.setCheckable(True)
         self._button_case.setChecked(True)
         self._button_case.toggled.connect(self._toggle_case_mode)
         layout.addWidget(self._button_case)
 
-        self._button_multi_regex = IconButton(icon=resource_path('ico/multiple-alt.png'), tooltip='Multiple regex disabled.')
+        self._button_multi_regex = IconButton("svg/multiple-alt.svg", self._multi_tooltip())
         self._button_multi_regex.setCheckable(True)
         self._button_multi_regex.setChecked(multi_regex_enabled)
         self._button_multi_regex.setVisible(multi_regex_enabled)
         self._button_multi_regex.toggled.connect(self._toggle_multi_regex_mode)
         layout.addWidget(self._button_multi_regex)
         
-        self._button_regex = IconButton(icon=resource_path('ico/regex.png'), tooltip='Regex search enabled.')
+        self._button_regex = IconButton("svg/regex.svg", "Regex search enabled.")
         self._button_regex.setCheckable(True)
         self._button_regex.setChecked(True)
         self._button_regex.toggled.connect(self._toggle_regex_mode)
         layout.addWidget(self._button_regex)
         
-        self.setLayout(layout)
-
         self._update_status('Enter a Python regular expression (optional).', True)
 
     def _handle_text_change(self, text: str) -> None:
+        self._validate_regex(text)
         self.textChanged.emit(text)
-        if self._regex_enabled:
-            self._validate_regex(text)
-        else:
-            self._update_status('Regex disabled; using plain text search.', True)
+
+    def _compile(self, text: str) -> re.Pattern | None:
+        raw = text.strip()
+        if not raw:
+            return None
+        parts = self._split_patterns(raw)
+        if not parts:
+            return None
+        if not self._regex_enabled:
+            parts = [re.escape(part) for part in parts]
+        flags = 0 if self._case_sensitive else re.IGNORECASE
+        return re.compile(self._join_patterns(parts), flags)
 
     def _validate_regex(self, text: str) -> None:
         if not self._regex_enabled:
+            self._update_status("Regex disabled. Using plain text search.", True)
             return
-        stripped = text.strip()
-        if not stripped:
-            self._update_status(self._example or 'Regex not set.', True)
-            return
-        patterns = self._split_patterns(stripped)
-        if not patterns:
-            self._update_status(self._example or 'Regex not set.', True)
-            return
+        try:
+            pattern = self._compile(text)
+        except _REGEX_ERRORS as exc:
+            self._update_status(f"Invalid regex: {exc}", False)
+        else:
+            self._update_status("Regex is valid." if pattern else self._example or "Regex not set.", True)
 
-        flags = 0 if self._case_sensitive else re.IGNORECASE
-        for part in patterns:
-            try:
-                re.compile(part, flags)
-            except re.error as exc:
-                self._update_status(f'Invalid regex: {exc}', False)
-                return
-        self._update_status('Regex is valid.', True)
-
-    def _update_status(self, tooltip: str, is_valid: bool | None) -> None:
-        self._line_edit.setToolTip(tooltip)
-        if is_valid is None:
-            return
-        effective_valid = is_valid and (not self._forced_invalid)
-        # self.setInvalid(not effective_valid)
+    def _update_status(self, tooltip: str, is_valid: bool) -> None:
+        effective_valid = is_valid and not self._forced_error
+        self._show_status(self._forced_error or tooltip, effective_valid)
         if self._current_valid != effective_valid:
             self._current_valid = effective_valid
             self.validityChanged.emit(effective_valid)
@@ -176,36 +156,22 @@ class RegexLineEdit(QtWidgets.QFrame):
     def _toggle_case_mode(self, enabled: bool) -> None:
         self._case_sensitive = enabled
         self._button_case.setToolTip('Match case enabled.' if enabled else 'Match case disabled.')
+        self._validate_regex(self.text())
         self.caseSensitivityChanged.emit(enabled)
-        if self._regex_enabled:
-            self._validate_regex(self.text())
+
+    def _multi_tooltip(self) -> str:
+        return 'Multiple regex enabled (use ";" to separate).' if self._multi_regex_enabled else 'Multiple regex disabled.'
 
     def _toggle_multi_regex_mode(self, enabled: bool) -> None:
         self._multi_regex_enabled = enabled
-        tooltip = 'Multiple regex enabled (use ";" to separate).' if enabled else 'Multiple regex disabled.'
-        self._button_multi_regex.setToolTip(tooltip)
+        self._button_multi_regex.setToolTip(self._multi_tooltip())
+        self._validate_regex(self.text())
         self.multiRegexEnabledChanged.emit(enabled)
-        if self._regex_enabled:
-            self._validate_regex(self.text())
-
-    def _set_focus_state(self, focused: bool) -> None:
-        if self.property('focused') == focused:
-            return
-        self.setProperty('focused', focused)
-        for widget in [self, *self.findChildren(QtWidgets.QWidget)]:
-            widget.style().unpolish(widget)
-            widget.style().polish(widget)
-            widget.update()
 
     def eventFilter(self, obj, event) -> bool:
-        if obj is self._line_edit:
-            if event.type() == QEvent.Type.FocusIn:
-                self._set_focus_state(True)
-            elif event.type() == QEvent.Type.FocusOut:
-                self._set_focus_state(False)
-            elif event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
-                self._line_edit.clear()
-                return True
+        if obj is self._line_edit and event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
+            self._line_edit.clear()
+            return True
         return super().eventFilter(obj, event)
 
     def setPlaceholderText(self, text: str) -> None:
@@ -216,14 +182,9 @@ class RegexLineEdit(QtWidgets.QFrame):
     
     def setTextWithoutValidation(self, text: str) -> None:
         """Set text without emitting validation or change signals."""
-        try:
-            self._line_edit.blockSignals(True)
+        with QSignalBlocker(self), QSignalBlocker(self._line_edit):
             self._line_edit.setText(text)
-        finally:
-            self._line_edit.blockSignals(False)
-        self._current_valid = True
-        tooltip = self._example if not text.strip() and self._example else ('Regex not set.' if not text.strip() else 'Regex is valid.')
-        self._update_status(tooltip, True)
+            self._update_status(self._example if not text.strip() else "", True)
 
     def text(self) -> str:
         return self._line_edit.text()
@@ -271,36 +232,17 @@ class RegexLineEdit(QtWidgets.QFrame):
         Force an invalid state regardless of regex correctness, useful for external checks.
         Clearing it re-evaluates the current text to restore regular validation.
         """
-        self._forced_invalid = invalid
-        if invalid:
-            tooltip = reason or self._line_edit.toolTip() or 'Invalid input.'
-            self._update_status(tooltip, False)
-            return
-        # Re-run validation without emitting textChanged
-        if self._regex_enabled:
-            self._validate_regex(self.text())
-        else:
-            self._update_status('Regex disabled; using plain text search.', True)
-    
+        self._forced_error = (reason or "Invalid input.") if invalid else ""
+        self._validate_regex(self.text())
+
     def compiledRegex(self) -> re.Pattern | None:
-        """Return a compiled pattern honoring regex enable state and case sensitivity."""
+        """Return the same combined pattern used by live validation."""
         if not self._current_valid:
             return None
-        raw = self.text().strip()
-        if not raw:
-            return None
-        flags = 0 if self._case_sensitive else re.IGNORECASE
         try:
-            parts = self._split_patterns(raw)
-            if not parts:
-                return None
-            if self._regex_enabled:
-                escaped_parts = parts
-            else:
-                escaped_parts = [re.escape(part) for part in parts]
-            pattern = self._join_patterns(escaped_parts)
-            return re.compile(pattern, flags)
-        except re.error:
+            return self._compile(self.text())
+        except _REGEX_ERRORS:
+            # setTextWithoutValidation() explicitly bypasses live validation.
             return None
 
     def _split_patterns(self, text: str) -> list[str]:
@@ -314,7 +256,7 @@ class RegexLineEdit(QtWidgets.QFrame):
         return '|'.join(f'(?:{part})' for part in parts)
 
 
-class StringFilterLineEdit(QtWidgets.QFrame):
+class StringFilterLineEdit(InputFrame):
     """
     Line edit with quick parsing/validation of string/numeric filter expressions.
 
@@ -350,67 +292,45 @@ class StringFilterLineEdit(QtWidgets.QFrame):
         self._enabled = True
         self._cached_conditions: list[Condition] = []
 
-        self.setObjectName('StringFilterLineEdit')
-        self.setFixedHeight(COMPACT_CONTROL_HEIGHT)
-
-        layout = QtWidgets.QHBoxLayout()
-        layout.setContentsMargins(2, 0, 2, 0)
-        layout.setSpacing(3)
-
-        self._line_edit = QtWidgets.QLineEdit()
-        self._line_edit.setFixedHeight(COMPACT_CONTROL_HEIGHT)
+        layout = self.layout()
         self._line_edit.setPlaceholderText("key==value; other>=10")
         self._line_edit.textChanged.connect(self._handle_text_change)
-        layout.addWidget(self._line_edit)
 
-        self._button_regex = QtWidgets.QPushButton()
-        self._button_regex.setFixedSize(COMPACT_CONTROL_HEIGHT, COMPACT_CONTROL_HEIGHT)
-        self._button_regex.setIconSize(QSize(COMPACT_ICON_SIZE, COMPACT_ICON_SIZE))
+        self._button_regex = IconButton("svg/regex.svg", "Regex comparison enabled for keys/values.")
         self._button_regex.setCheckable(True)
         self._button_regex.setChecked(True)
-        self._button_regex.setToolTip('Regex comparison enabled for keys/values.')
-        self._button_regex.setIcon(QIcon(resource_path('ico/regex.png')))
         self._button_regex.toggled.connect(self._toggle_regex_mode)
         layout.addWidget(self._button_regex)
 
-        self.setLayout(layout)
         self._update_status('Enter filters like key==value; key2>=5', True)
 
     def _toggle_regex_mode(self, enabled: bool) -> None:
         self._regex_enabled = enabled
         self._button_regex.setToolTip('Regex comparison enabled for keys/values.' if enabled else 'Regex disabled; using plain text.')
-        self.regexEnabledChanged.emit(enabled)
         self._handle_text_change(self.text())
+        self.regexEnabledChanged.emit(enabled)
 
     def _handle_text_change(self, text: str) -> None:
-        self.textChanged.emit(text)
+        conditions = []
+        valid = True
         if not self._enabled:
-            self._cached_conditions = []
-            self._update_status('Filter disabled.', True)
-            self.conditionsChanged.emit([])
-            return
-
-        stripped = text.strip()
-        if not stripped:
-            self._cached_conditions = []
-            self._update_status('No filter set.', True)
-            self.conditionsChanged.emit([])
-            return
-
-        try:
-            conditions = self.parse_conditions(stripped)
-        except (ValueError, re.error) as exc:
-            self._cached_conditions = []
-            self._update_status(f'Invalid filter: {exc}', False)
-            self.conditionsChanged.emit([])
+            message = "Filter disabled."
+        elif not text.strip():
+            message = "No filter set."
         else:
-            self._cached_conditions = conditions
-            self._update_status('Filters are valid.', True)
-            self.conditionsChanged.emit(conditions)
+            try:
+                conditions = self.parse_conditions(text.strip())
+                message = "Filters are valid."
+            except ValueError as exc:
+                message = f"Invalid filter: {exc}"
+                valid = False
+        self._cached_conditions = conditions
+        self._update_status(message, valid)
+        self.conditionsChanged.emit(self.conditions())
+        self.textChanged.emit(text)
 
     def _update_status(self, tooltip: str, is_valid: bool) -> None:
-        self._line_edit.setToolTip(tooltip)
-        # self.setInvalid(not is_valid)
+        self._show_status(tooltip, is_valid)
         if self._current_valid != is_valid:
             self._current_valid = is_valid
             self.validityChanged.emit(is_valid)
@@ -429,12 +349,12 @@ class StringFilterLineEdit(QtWidgets.QFrame):
             final_value = value
             try:
                 value_pattern = re.compile(value) if self._regex_enabled else None
-            except re.error as exc:
+            except _REGEX_ERRORS as exc:
                 raise ValueError(f"Invalid value regex: {exc}") from exc
 
         try:
             key_pattern = re.compile(key) if self._regex_enabled else re.compile(re.escape(key))
-        except re.error as exc:
+        except _REGEX_ERRORS as exc:
             raise ValueError(f"Invalid key regex: {exc}") from exc
         return Condition(key_pattern=key_pattern, op=op, value=final_value, is_numeric=is_numeric, value_pattern=value_pattern)
 
@@ -449,9 +369,9 @@ class StringFilterLineEdit(QtWidgets.QFrame):
         if not parts:
             return conditions
 
-        pattern = re.compile(r"(.+?)(<=|>=|==|!=|<>|<|>|=)(.+)")
+        pattern = re.compile(r"(.+?)(<=|>=|==|!=|<>|<|>|=)(.*)")
         for raw in parts:
-            match = pattern.match(raw)
+            match = pattern.fullmatch(raw)
             if not match:
                 raise ValueError(f"Cannot parse '{raw}'")
             key, op, value = (s.strip() for s in match.groups())
@@ -492,8 +412,8 @@ class StringFilterLineEdit(QtWidgets.QFrame):
 
     def setFilterEnabled(self, enabled: bool) -> None:
         self._enabled = enabled
-        self.enabledChanged.emit(enabled)
         self._handle_text_change(self.text())
+        self.enabledChanged.emit(enabled)
 
     def regexButton(self) -> QtWidgets.QPushButton:
         return self._button_regex
@@ -505,6 +425,9 @@ class StringFilterLineEdit(QtWidgets.QFrame):
         A condition matches if any key in the mapping satisfies the key pattern
         and the corresponding value passes the comparison.
         """
+        # An incomplete expression must never silently widen a search.
+        if not self._current_valid:
+            return False
         conditions = self.conditions()
         if not conditions:
             return True

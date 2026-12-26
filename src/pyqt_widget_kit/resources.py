@@ -10,7 +10,7 @@ def resource_path(path: str | Path) -> str:
     """Return a filesystem path for a bundled resource or local file.
 
     Existing absolute or relative paths are returned first. Package resources
-    can be requested with paths such as ``ico/folder.png`` or
+    can be requested with paths such as ``svg/folder.svg`` or
     ``styles/widgets.qss``.
     """
 

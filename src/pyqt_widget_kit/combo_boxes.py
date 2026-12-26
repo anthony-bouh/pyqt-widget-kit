@@ -41,6 +41,9 @@ class SearchableComboBox(QtWidgets.QComboBox):
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setEditable(True)
+        # QComboBox already activates the matching row when a completion is
+        # accepted. Inserting the edit on Return would activate it again.
+        self.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
         
         # Set maximum visible items in dropdown
         self.setMaxVisibleItems(max_visible_items)
@@ -76,8 +79,8 @@ class SearchableComboBox(QtWidgets.QComboBox):
         line_edit = self.lineEdit()
         line_edit.setPlaceholderText("Type to filter...") # pyright: ignore[reportOptionalMemberAccess]
         line_edit.textEdited.connect(self.pFilterModel.setFilterFixedString)  # pyright: ignore[reportOptionalMemberAccess]
-        completer.activated.connect(self.on_completer_activated)
         self.setCompleter(completer)
+        self.textActivated.connect(self.on_completer_activated)
         
         # Enable text elision in the line edit for long text
         if line_edit:
@@ -95,17 +98,10 @@ class SearchableComboBox(QtWidgets.QComboBox):
         for text in texts:
             self.addItem(text)
 
-    def on_completer_activated(self, text) -> None:
-        # on selection of an item from the completer, select the corresponding item from combobox
-        if text:
-            index = self.findText(text)
-            self.setCurrentIndex(index)
-            self.activated.emit(index)
-            
-            # Scroll line edit to show beginning of text
-            line_edit = self.lineEdit()
-            if line_edit:
-                line_edit.setCursorPosition(0)
+    def on_completer_activated(self, text: str) -> None:
+        """Show the start of long labels after Qt accepts the completion."""
+        if self.lineEdit() is not None:
+            self.lineEdit().setCursorPosition(0)
 
     def setModel(self, model) -> None:
         # on model change, update the models of the filter and completer as well
@@ -179,6 +175,7 @@ class HistoryComboBox(QtWidgets.QComboBox):
         self.setDuplicatesEnabled(False)
 
         self.lineEdit().returnPressed.connect(self.commit_text)
+        self.lineEdit().textEdited.connect(self._reset_browsing)
 
         if self._settings is not None:
             self.load_history()
@@ -302,6 +299,10 @@ class HistoryComboBox(QtWidgets.QComboBox):
 
         super().keyPressEvent(event)
 
+    def _reset_browsing(self) -> None:
+        self._browse_index = -1
+        self._draft_text = ""
+
     def _browse_previous(self) -> None:
         if self.count() == 0:
             return
@@ -310,7 +311,7 @@ class HistoryComboBox(QtWidgets.QComboBox):
             self._draft_text = self.currentText()
             self._browse_index = 0
         else:
-            self._browse_index = max(0, self._browse_index - 1)
+            self._browse_index = min(self.count() - 1, self._browse_index + 1)
 
         self.setEditText(self.itemText(self._browse_index))
 
@@ -318,9 +319,9 @@ class HistoryComboBox(QtWidgets.QComboBox):
         if self.count() == 0 or self._browse_index == -1:
             return
 
-        if self._browse_index >= self.count() - 1:
+        if self._browse_index == 0:
             self._browse_index = -1
             self.setEditText(self._draft_text)
         else:
-            self._browse_index += 1
+            self._browse_index -= 1
             self.setEditText(self.itemText(self._browse_index))

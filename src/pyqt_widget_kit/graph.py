@@ -149,10 +149,10 @@ class BaseFigureWidget(QtWidgets.QWidget):
     """
 
     DEFAULT_PALETTE = [
-        "#d62728",
-        "#2ca02c",
         "#1f77b4",
-        "#ff7f0e",
+        "#e47714",
+        "#2ca02c",
+        "#d62728",
         "#9467bd",
         "#8c564b",
         "#e377c2",
@@ -174,15 +174,17 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self.color_palette = list(self.DEFAULT_PALETTE)
         self._curves: List[pg.PlotDataItem] = []
 
-        self._grid_alpha = 0.25
+        self._grid_alpha = 0.13
         self._mode: FigureMode = "lines"
         self._line_width = 1
         self._marker_size = 6
         self._show_legend = bool(with_legend)
         self._show_grid_x = True
         self._show_grid_y = True
-        self._log_x = False
-        self._log_y = False
+        # Both setLogMode() and pyqtgraph's context menu change these controls.
+        controls = self.plot.getPlotItem().ctrl
+        controls.logXCheck.toggled.connect(self._on_log_mode_changed)
+        controls.logYCheck.toggled.connect(self._on_log_mode_changed)
         self._crosshair_enabled = False
         self._crosshair_label_visible = True
         self._crosshair_vline: Optional[pg.InfiniteLine] = None
@@ -324,11 +326,11 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     @property
     def log_x(self) -> bool:
-        return self._log_x
+        return self.plot.getPlotItem().ctrl.logXCheck.isChecked()
 
     @property
     def log_y(self) -> bool:
-        return self._log_y
+        return self.plot.getPlotItem().ctrl.logYCheck.isChecked()
 
     @property
     def crosshair_enabled(self) -> bool:
@@ -344,15 +346,32 @@ class BaseFigureWidget(QtWidgets.QWidget):
         if watched in self._hover_toolbar_watched:
             if event.type() in (QtCore.QEvent.Type.Enter, QtCore.QEvent.Type.HoverEnter):
                 self._show_hover_toolbar()
-            elif event.type() in (QtCore.QEvent.Type.Leave, QtCore.QEvent.Type.HoverLeave):
+            elif event.type() == QtCore.QEvent.Type.FocusIn:
+                if event.reason() in (QtCore.Qt.FocusReason.TabFocusReason, QtCore.Qt.FocusReason.BacktabFocusReason):
+                    self._show_hover_toolbar()
+            elif event.type() in (QtCore.QEvent.Type.Leave, QtCore.QEvent.Type.HoverLeave, QtCore.QEvent.Type.FocusOut):
                 QtCore.QTimer.singleShot(0, self._hide_hover_toolbar_if_needed)
+            elif event.type() == QtCore.QEvent.Type.KeyPress and event.key() == QtCore.Qt.Key.Key_Escape:
+                if self.hover_toolbar.isVisible():
+                    self.setFocus()
+                    self.hover_toolbar.hide()
+                    return True
         return super().eventFilter(watched, event)
 
     def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
         super().resizeEvent(event)
         self._position_hover_toolbar()
 
+    def changeEvent(self, event: QtCore.QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.PaletteChange and hasattr(self, "legend"):
+            self._style_plot()
+
     def _setup_hover_toolbar(self) -> None:
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+        shortcut = QtGui.QShortcut(QtGui.QKeySequence("Alt+T"), self)
+        shortcut.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        shortcut.activated.connect(self._focus_hover_toolbar)
         self.hover_toolbar.setObjectName("BaseFigureWidgetHoverToolbar")
         self.hover_toolbar.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
         self.hover_toolbar.setAutoFillBackground(True)
@@ -362,16 +381,16 @@ class BaseFigureWidget(QtWidgets.QWidget):
         layout.setSpacing(3)
 
         actions = [
-            ("auto_range", "Auto range", 'ico/full-screen.png', self._toolbar_auto_range, False),
-            ("plot_options", "Plot options", 'ico/settings.png', self._toolbar_show_plot_options, False),
-            ("legend", "Toggle legend", 'ico/case.png', self._toolbar_toggle_legend, True),
-            ("grid_x", "Toggle grid X", 'ico/grip-lines-vertical.png', self._toolbar_toggle_grid_x, True),
-            ("grid_y", "Toggle grid Y", 'ico/grip-lines-horizontal.png', self._toolbar_toggle_grid_y, True),
-            ("crosshair", "Toggle crosshair", 'ico/square-crosshair.png', self._toolbar_toggle_crosshair, True),
-            ("export_png", "Export PNG", 'ico/camera.png', self._toolbar_export_png, False),
-            ("add_region", "Add region", 'ico/square-dashed-circle-plus.png', self._toolbar_add_region, False),
-            ("clear_regions", "Clear regions", 'ico/square-dashed-circle-minus.png', self.clear_regions, False),
-            ("clear_curves", "Clear curves", 'ico/cross.png', self.clear_trace, False),
+            ("auto_range", "Auto range", "svg/fit-page.svg", self._toolbar_auto_range, False),
+            ("plot_options", "Plot options", "svg/settings.svg", self._toolbar_show_plot_options, False),
+            ("legend", "Toggle legend", "svg/text.svg", self._toolbar_toggle_legend, True),
+            ("grid_x", "Toggle grid X", "svg/grip-lines-vertical.svg", self._toolbar_toggle_grid_x, True),
+            ("grid_y", "Toggle grid Y", "svg/grip-lines-horizontal.svg", self._toolbar_toggle_grid_y, True),
+            ("crosshair", "Toggle crosshair", "svg/square-crosshair.svg", self._toolbar_toggle_crosshair, True),
+            ("export_png", "Export PNG", "svg/page-image.svg", self._toolbar_export_png, False),
+            ("add_region", "Add region", "svg/square-dashed-circle-plus.svg", self._toolbar_add_region, False),
+            ("clear_regions", "Clear regions", "svg/square-dashed-circle-minus.svg", self.clear_regions, False),
+            ("clear_curves", "Clear curves", "svg/cross-small.svg", self.clear_trace, False),
         ]
         for key, tooltip, icon, callback, checkable in actions:
             button = IconButton(
@@ -381,14 +400,28 @@ class BaseFigureWidget(QtWidgets.QWidget):
                 button_size=24,
                 icon_size=14,
             )
-            button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
+            button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+            button.setAccessibleName(tooltip)
             button.setCheckable(checkable)
             button.clicked.connect(lambda _checked=False, cb=callback: cb())
+            if key == "clear_curves":
+                self._toolbar_separator = QtWidgets.QFrame()
+                self._toolbar_separator.setFrameShape(QtWidgets.QFrame.Shape.VLine)
+                self._toolbar_separator.setFixedWidth(1)
+                layout.addWidget(self._toolbar_separator)
             layout.addWidget(button)
             self.toolbar_buttons[key] = button
             self._install_hover_toolbar_filter(button)
 
         self.toolbar_buttons["legend"].setEnabled(self.legend is not None)
+        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar, button_size=24)
+        self._overflow_button.setAccessibleName("More plot actions")
+        self._overflow_button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+        self._overflow_menu = QtWidgets.QMenu(self._overflow_button)
+        self._overflow_button.clicked.connect(self._open_overflow_menu)
+        self._install_hover_toolbar_filter(self._overflow_button)
+        layout.addWidget(self._overflow_button)
+        self._overflow_button.hide()
         self._install_hover_toolbar_filter(self.hover_toolbar)
         self.hover_toolbar.adjustSize()
         self.hover_toolbar.hide()
@@ -406,16 +439,35 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self.hover_toolbar.show()
         self.hover_toolbar.raise_()
 
+    def _focus_hover_toolbar(self) -> None:
+        self._show_hover_toolbar()
+        first = self.toolbar_buttons["auto_range"]
+        (self._overflow_button if first.isHidden() else first).setFocus()
+
+    def _open_overflow_menu(self) -> None:
+        self._overflow_menu.clear()
+        for key, button in self.toolbar_buttons.items():
+            if not button.isHidden():
+                continue
+            if key == "clear_curves":
+                self._overflow_menu.addSeparator()
+            action = self._overflow_menu.addAction(button.toolTip())
+            action.setEnabled(button.isEnabled())
+            action.setCheckable(button.isCheckable())
+            action.setChecked(button.isChecked())
+            action.triggered.connect(button.click)
+        self._overflow_menu.popup(self._overflow_button.mapToGlobal(self._overflow_button.rect().bottomLeft()))
+
     def _hide_hover_toolbar_if_needed(self) -> None:
+        if self._overflow_menu.isVisible() or self.hover_toolbar.isAncestorOf(QtWidgets.QApplication.focusWidget()):
+            return
         if self.rect().contains(self.mapFromGlobal(QtGui.QCursor.pos())):
             return
         self.hover_toolbar.hide()
 
     def _position_hover_toolbar(self) -> None:
-        if not hasattr(self, "hover_toolbar"):
+        if not hasattr(self, "_overflow_button"):
             return
-        size = self.hover_toolbar.sizeHint()
-        self.hover_toolbar.resize(size)
         margin = 8
 
         # Default fallback: widget bottom-right
@@ -436,8 +488,22 @@ class BaseFigureWidget(QtWidgets.QWidget):
         except Exception:
             pass
 
-        x = max(margin, chart_right - size.width() - margin)
-        y = max(margin, chart_bottom - size.height() - margin)
+        layout = self.hover_toolbar.layout()
+        spacing = layout.spacing()
+        slot = self._overflow_button.width() + spacing
+        available = min(chart_right, self.width()) - 2 * margin - layout.contentsMargins().left() * 2
+        count = len(self.toolbar_buttons)
+        full = count * slot + self._toolbar_separator.width() <= available
+        visible = count if full else max(0, (available + spacing) // slot - 1)
+        for index, button in enumerate(self.toolbar_buttons.values()):
+            button.setVisible(index < visible)
+        self._toolbar_separator.setVisible(full)
+        self._overflow_button.setVisible(not full)
+        layout.activate()
+        size = self.hover_toolbar.sizeHint()
+        self.hover_toolbar.resize(size)
+        x = max(0, min(chart_right, self.width()) - size.width() - margin)
+        y = max(0, min(chart_bottom, self.height()) - size.height() - margin)
         self.hover_toolbar.move(x, y)
 
     def _sync_hover_toolbar_buttons(self) -> None:
@@ -453,9 +519,8 @@ class BaseFigureWidget(QtWidgets.QWidget):
             button = self.toolbar_buttons.get(key)
             if button is None:
                 continue
-            button.blockSignals(True)
-            button.setChecked(checked)
-            button.blockSignals(False)
+            with QtCore.QSignalBlocker(button):
+                button.setChecked(checked)
 
     def _toolbar_auto_range(self) -> None:
         self.auto_range(padding=0.08)
@@ -536,6 +601,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
                 axis.setStyle(showValues=True)
 
         if self.legend:
+            self.legend.setLabelTextColor(self.palette().color(QtGui.QPalette.ColorRole.Text))
             legend_background = QtGui.QColor(base_color)
             legend_background.setAlpha(230)
             self.legend.setPen(border_pen)
@@ -596,19 +662,42 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self.set_y_range(y[0], y[1], padding=padding)
 
     def auto_range(self, *, x: bool = True, y: bool = True, padding: Optional[float] = None) -> None:
-        """Auto-fit the view to the current data."""
-        kwargs = {}
-        if padding is not None:
-            kwargs["padding"] = float(padding)
-        self.plot.enableAutoRange(axis="x", enable=bool(x))
-        self.plot.enableAutoRange(axis="y", enable=bool(y))
-        self.plot.autoRange(**kwargs)
+        """Fit the requested axes to all visible data, independent of the current zoom."""
+        if not (x or y):
+            return
+        view = self.plot.getViewBox()
+        curves = [
+            curve for curve in self.plot.listDataItems()
+            if isinstance(curve, pg.PlotDataItem) and curve.isVisible() and curve.xData is not None
+        ]
+        if not curves:
+            return
+
+        # pyqtgraph computes bounds from the display data, which can be a
+        # small slice of a zoomed trace. Restore clipping after measuring.
+        clipped = [curve for curve in curves if curve.opts["clipToView"]]
+        try:
+            for curve in clipped:
+                curve.setClipToView(False)
+            x_bounds, y_bounds = view.childrenBounds(items=curves)
+        finally:
+            for curve in clipped:
+                curve.setClipToView(True)
+        x_range = x_bounds if x else None
+        y_range = y_bounds if y else None
+        if x_range is not None or y_range is not None:
+            view.setRange(xRange=x_range, yRange=y_range, padding=padding)
 
     def set_log_mode(self, *, x: object = False, y: object = False) -> None:
         """Enable or disable logarithmic display for each axis."""
-        self._log_x = self._coerce_bool(x, "log_x")
-        self._log_y = self._coerce_bool(y, "log_y")
-        self.plot.setLogMode(x=self._log_x, y=self._log_y)
+        self.plot.setLogMode(x=self._coerce_bool(x, "log_x"), y=self._coerce_bool(y, "log_y"))
+
+    def _on_log_mode_changed(self) -> None:
+        # Log conversion can turn nonpositive x values into NaNs, which
+        # invalidate the binary search used for clipping sorted data.
+        for curve in self._curves:
+            ordered = self._curve_style(curve).get("ordered_x", False)
+            curve.setClipToView(ordered and not self.log_x)
 
     def enable_crosshair(self, enabled: bool = True, *, show_label: bool = True) -> None:
         """Show a mouse-following crosshair and emit cursorPositionChanged."""
@@ -651,8 +740,8 @@ class BaseFigureWidget(QtWidgets.QWidget):
         if not palette:
             return
         self.color_palette = list(palette)
-        for idx, curve in enumerate(self._curves):
-            self._style_curve(curve, idx)
+        for curve in self._curves:
+            self._style_curve(curve)
 
     def set_legend_position(self, position: str) -> None:
         """Move the legend to one of the four corners. Valid values: 'top-left', 'top-right', 'bottom-left', 'bottom-right'."""
@@ -788,7 +877,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             x_arr = np.arange(y_arr.size, dtype=float)
 
         curve = self._new_curve(
-            name=name or f"Trace {len(self._curves) + 1}",
+            name=name or self._unused_name("Trace"),
             color=color,
             line_width=line_width,
             symbol=symbol,
@@ -796,8 +885,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             visible=visible,
         )
         try:
-            curve.setData(x_arr, y_arr)
-            curve.setClipToView(True)
+            self._set_curve_data(curve, x_arr, y_arr)
         except Exception:
             if curve in self._curves:
                 self._remove_curve_item(curve)
@@ -836,7 +924,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def clear_curve(self, curve: CurveReference) -> pg.PlotDataItem:
         """Clear one curve's data without removing its style or legend entry."""
         item = self.require_curve(curve)
-        item.setData([], [])
+        self._set_curve_data(item, np.array([]), np.array([]))
         return item
 
     def set_curve_visible(self, curve: CurveReference, visible: bool) -> pg.PlotDataItem:
@@ -874,14 +962,14 @@ class BaseFigureWidget(QtWidgets.QWidget):
                 x_arr = item.xData
             else:
                 x_arr = np.arange(y_arr.size, dtype=float)
-            item.setData(x_arr, y_arr)
+            self._set_curve_data(item, x_arr, y_arr)
         elif x is not None:
             if item.yData is None:
                 raise ValueError("cannot update x without existing y data")
             x_arr = self._to_1d_float_array(x, "x")
             if x_arr.shape != item.yData.shape:
                 raise ValueError("x and y must have the same shape")
-            item.setData(x_arr, item.yData)
+            self._set_curve_data(item, x_arr, item.yData)
 
         if name is not None:
             old_name = item.name()
@@ -962,8 +1050,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     def curve_length(self) -> int:
         """Return maximum length of curves."""
-        lengths = [item.xData.size if item.xData is not None else 0 for item in self.plot.listDataItems()]
-        return max(lengths) if lengths else 0
+        return max((curve.xData.size for curve in self._curves if curve.xData is not None), default=0)
 
     def x_values_range(self) -> Optional[Tuple[float, float]]:
         """Return x value range across all curves."""
@@ -992,7 +1079,9 @@ class BaseFigureWidget(QtWidgets.QWidget):
                 if pen is not None:
                     color = pen.color()
                     color.setAlpha(255)
-                    curve.setPen(pg.mkPen(color, width=pen.width()))
+                    opaque_pen = QtGui.QPen(pen)
+                    opaque_pen.setColor(color)
+                    curve.setPen(opaque_pen)
                 if brush is not None:
                     bcolor = brush.color() if hasattr(brush, "color") else None
                     if bcolor is not None:
@@ -1115,6 +1204,20 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def _apply_grid(self) -> None:
         self.plot.showGrid(x=self._show_grid_x, y=self._show_grid_y, alpha=self._grid_alpha)
 
+    def _unused_name(self, prefix: str) -> str:
+        names = set(self.curve_names())
+        index = 1
+        while f"{prefix} {index}" in names:
+            index += 1
+        return f"{prefix} {index}"
+
+    def _set_curve_data(self, curve: pg.PlotDataItem, x: np.ndarray, y: np.ndarray) -> None:
+        # pyqtgraph uses binary search for view clipping. Paths, loops and
+        # descending or non-finite axes must preserve their original order.
+        ordered = bool(np.isfinite(x).all() and (x[1:] >= x[:-1]).all())
+        self._curve_style(curve)["ordered_x"] = ordered
+        curve.setData(x, y, clipToView=ordered and not self.log_x)
+
     def _new_curve(
         self,
         name: str,
@@ -1125,37 +1228,38 @@ class BaseFigureWidget(QtWidgets.QWidget):
         marker_size: Optional[int] = None,
         visible: bool = True,
     ) -> pg.PlotDataItem:
-        curve_index = len(self._curves)
+        used = {self._curve_style(item)["palette_index"] for item in self._curves}
+        curve_index = 0
+        while curve_index in used:
+            curve_index += 1
 
         curve = pg.PlotDataItem(name=name)
         curve._pyqt_widget_kit_style = {  # type: ignore[attr-defined]
+            "palette_index": curve_index,
             "color": color,
             "line_width": line_width,
             "symbol": symbol,
             "marker_size": marker_size,
         }
-        self._style_curve(curve, curve_index)
+        self._style_curve(curve)
         curve.setVisible(bool(visible))
         self.plot.addItem(curve)
         self._curves.append(curve)
         return curve
 
-    def _style_curve(self, curve: pg.PlotDataItem, curve_index: Optional[int] = None) -> None:
-        if curve_index is None:
-            try:
-                curve_index = self._curves.index(curve)
-            except ValueError:
-                curve_index = 0
-
+    def _style_curve(self, curve: pg.PlotDataItem) -> None:
         style = self._curve_style(curve)
+        curve_index = style.get("palette_index", 0)
         color = style.get("color") or self.color_palette[curve_index % len(self.color_palette)]
         line_width = self._positive_int(style.get("line_width"), self.line_width)
         marker_size = self._positive_int(style.get("marker_size"), self.marker_size)
         symbol = style.get("symbol", "auto")
 
         pen = pg.mkPen(color, width=line_width) if "lines" in self.mode else None
+        if pen is not None and curve_index == 1:
+            pen.setStyle(QtCore.Qt.PenStyle.DashLine)
         if symbol == "auto":
-            sym = "o" if "markers" in self.mode else None
+            sym = ("s" if curve_index == 1 else "o") if "markers" in self.mode else None
         else:
             sym = symbol
 
@@ -1168,7 +1272,6 @@ class BaseFigureWidget(QtWidgets.QWidget):
         if sym:
             curve.setSymbolSize(marker_size)
             curve.setSymbolBrush(pg.mkBrush(color))
-        curve.setClipToView(True)
 
     def _curve_style(self, curve: pg.PlotDataItem) -> dict:
         style = getattr(curve, "_pyqt_widget_kit_style", None)
@@ -1257,9 +1360,12 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._crosshair_vline.setPos(x)
         if self._crosshair_hline is not None:
             self._crosshair_hline.setPos(y)
+        with np.errstate(over="ignore"):
+            data_x = float(np.power(10.0, x)) if self.log_x else x
+            data_y = float(np.power(10.0, y)) if self.log_y else y
         if self._crosshair_label is not None:
-            self._crosshair_label.setText(f"x={x:.6g}\ny={y:.6g}")
+            self._crosshair_label.setText(f"x={data_x:.6g}\ny={data_y:.6g}")
             self._crosshair_label.setPos(x, y)
 
         self._set_crosshair_items_visible(True)
-        self.cursorPositionChanged.emit(x, y)
+        self.cursorPositionChanged.emit(data_x, data_y)

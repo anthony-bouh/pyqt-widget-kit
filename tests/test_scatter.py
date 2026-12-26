@@ -7,6 +7,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtWidgets
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtTest import QSignalSpy, QTest
 
 from pyqt_widget_kit.scatter import ScatterFigureWidget
 
@@ -135,3 +137,100 @@ def test_clear_removes_series_and_selection_state(figure: ScatterFigureWidget) -
     assert figure.selection_active is False
     assert figure.highlight in figure.plot.items()
     assert figure.multi_highlight in figure.plot.items()
+
+
+def test_scatter_metadata_cannot_override_point_identity(figure):
+    meta = {"x": 999, "y": -3, "index": 45, "series": "wrong", "metadata": 5, "file": "a.h5"}
+    figure.add_points([2], [3], metadata=[meta])
+    figure.update_curve("Series", name="New")
+    expected = {"x": 2, "y": 3, "index": 0, "series": "New", "metadata": meta, "file": "a.h5"}
+    assert figure.select_points_in_rect(1, 3, 2, 4) == [expected]
+    assert figure.multi_highlight.getData()[0].tolist() == [2]
+    clicked = QSignalSpy(figure.pointClicked)
+    scatter = figure.scatter_items[0]
+    figure._on_point_clicked(scatter, [scatter.points()[0]])
+    assert list(clicked) == [[expected]]
+    assert figure.highlight.getData()[0].tolist() == [2]
+
+
+def test_selection_skips_hidden_series_and_reports_empty_results(figure):
+    figure.add_points([1, 3], [3, 4], series_name="shown")
+    figure.add_points([2], [2], series_name="hidden")
+    figure.set_series_visible("hidden", False)
+    selected = QSignalSpy(figure.pointsSelected)
+    points = figure.select_points_in_rect(0, 5, 0, 5)
+    assert [point["series"] for point in points] == ["shown", "shown"]
+    assert figure.select_points_in_rect(4, 5, 4, 5) == []
+    assert list(selected) == [[points], [[]]]
+    assert not figure.multi_highlight.isVisible()
+    figure.select_points_in_rect(0, 5, 0, 5, emit=False)
+    assert len(selected) == 2
+    figure.set_curve_visible("shown", False)
+    assert len(selected) == 3 and selected[2] == [[]]
+
+
+def test_curve_operations_keep_single_marker_layer_and_metadata(figure):
+    figure.add_points([1, 2], [5, 8], metadata=[{"id": 0}, {"id": 1}])
+    figure.apply_settings({"marker_size": 2})
+    curve = figure.require_curve("Series")
+    assert figure.curve_length() == 2
+    assert curve.scatter is figure.scatter_items[0]
+    assert curve.opts["symbolSize"] == curve.scatter.opts["size"] == 2
+    figure.update_curve(curve, x=[5, 2], y=[1, 3])
+    assert figure.points_in_rect(4, 6, 0, 2)[0]["id"] == 0
+    figure.clear_curve(curve)
+    assert figure.curve_length() == 0 and not figure.points_in_rect(0, 6, 0, 9)
+    assert figure.add_points([5], [6]) == [0]
+    figure.remove_curve(curve)
+    assert not figure.series_names() and not figure.scatter_items
+
+
+def test_log_clicks_rectangle_and_toolbar_clear_through_viewport(figure, qapp):
+    figure.resize(540, 335)
+    figure.show()
+    figure.add_points([10, 100, 1000], [1, 2, 3])
+    figure.set_log_mode(x=True)
+    figure.set_ranges(x=(0, 4), y=(0, 4))
+    qapp.processEvents()
+    clicked = QSignalSpy(figure.pointClicked)
+    selected = QSignalSpy(figure.pointsSelected)
+    scene_point = figure.plot.getViewBox().mapViewToScene(QPointF(2, 2))
+    position = figure.plot.mapFromScene(scene_point)
+    for _ in range(2):
+        QTest.mouseClick(figure.plot.viewport(), Qt.MouseButton.LeftButton, pos=position)
+        qapp.processEvents()
+    assert [event[0]["x"] for event in clicked] == [100, 100]
+    assert figure.highlight.getData()[0].tolist() == [2]
+
+    figure.enable_rectangle_selection()
+    figure.selection_roi.setPos([1.5, 1.5])
+    figure.selection_roi.setSize([1, 1])
+    assert selected[len(selected) - 1][0] == [clicked[0][0]]
+    assert figure.multi_highlight.getData()[0].tolist() == [2]
+    figure.toolbar_buttons["clear_curves"].click()
+    assert selected[len(selected) - 1] == [[]]
+    assert not figure.selection_active and figure.selection_roi not in figure.plot.items()
+    assert not figure.multi_highlight.isVisible() and not figure.highlight.isVisible()
+    assert not figure.series_names() and not figure.scatter_items and not figure.curves
+    QTest.mouseClick(figure.plot.viewport(), Qt.MouseButton.LeftButton, pos=position)
+    assert len(clicked) == 2
+
+
+def test_plot_log_mode_updates_existing_highlight_and_crosshair(figure, qapp):
+    figure.show()
+    figure.add_points([0, 10, 100], [1, 100, 1000])
+    figure.highlight_point(10, 100)
+    figure.plot.setLogMode(x=True, y=True)
+    figure.set_ranges(x=(0, 4), y=(0, 4))
+    qapp.processEvents()
+    assert figure.log_x and figure.log_y
+    assert [(p["x"], p["y"]) for p in figure.points_in_rect(0, 20, 0, 200)] == [(10, 100)]
+    x, y = figure.highlight.getData()
+    assert x.tolist() == [1] and y.tolist() == [2]
+    figure.enable_crosshair()
+    positions = QSignalSpy(figure.cursorPositionChanged)
+    figure._on_mouse_moved(figure.plot.getViewBox().mapViewToScene(QPointF(1, 2)))
+    assert positions[0] == pytest.approx([10, 100])
+    figure.set_log_mode()
+    x, y = figure.highlight.getData()
+    assert x.tolist() == [10] and y.tolist() == [100]

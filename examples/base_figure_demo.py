@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import BaseFigureWidget
+from pyqt_widget_kit import BaseFigureWidget, load_stylesheets
 
 
 class BaseFigureDemo(QtWidgets.QWidget):
@@ -18,6 +18,8 @@ class BaseFigureDemo(QtWidgets.QWidget):
         self.figure = BaseFigureWidget()
         self.figure.set_titles("Signal Preview", "Time (s)", "Amplitude")
         self.figure.set_legend_position("top-right")
+        self.figure.legend.setColumnCount(2)
+        self.figure.line_width = 2
 
         self.mode_combo = QtWidgets.QComboBox()
         self.mode_combo.addItem("Lines", "lines")
@@ -250,6 +252,7 @@ class BaseFigureDemo(QtWidgets.QWidget):
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
+    app.setStyleSheet(load_stylesheets())
     window = BaseFigureDemo()
     window.show()
     return app.exec()

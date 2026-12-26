@@ -45,9 +45,10 @@ Issues = "https://github.com/anthony-bouh/pyqt-widget-kit/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+exclude = ["pyqt_widget_kit.svg", "pyqt_widget_kit.svg.*"]
 
 [tool.setuptools.package-data]
-pyqt_widget_kit = ["py.typed", "ico/*", "styles/*.qss"]
+pyqt_widget_kit = ["py.typed", "svg/*.svg", "svg/file-icons/*/*.svg", "styles/*.qss"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

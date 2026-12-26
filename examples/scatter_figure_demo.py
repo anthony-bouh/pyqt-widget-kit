@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import ScatterFigureWidget
+from pyqt_widget_kit import ScatterFigureWidget, load_stylesheets
 
 
 class ScatterFigureDemo(QtWidgets.QWidget):
@@ -85,7 +85,8 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         self.add_button.clicked.connect(lambda: self._add_series())
         self.select_button.clicked.connect(lambda: self._select_center_points())
         self.clear_selection_button.clicked.connect(lambda: self.figure.clear_highlight())
-        self.clear_button.clicked.connect(lambda: self._clear())
+        self.clear_button.clicked.connect(self.figure.toolbar_buttons["clear_curves"].click)
+        self.figure.toolbar_buttons["clear_curves"].clicked.connect(self._on_cleared)
         self.figure.pointClicked.connect(self._show_clicked_point)
         self.figure.pointsSelected.connect(self._show_selected_points)
 
@@ -164,8 +165,7 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         )
         self._set_status(f"Selected {len(selected)} center points")
 
-    def _clear(self) -> None:
-        self.figure.clear()
+    def _on_cleared(self) -> None:
         self.selection_check.setChecked(False)
         self._series_counter = 0
         self._set_status("Cleared scatter data")
@@ -183,6 +183,7 @@ class ScatterFigureDemo(QtWidgets.QWidget):
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
+    app.setStyleSheet(load_stylesheets())
     window = ScatterFigureDemo()
     window.show()
     return app.exec()

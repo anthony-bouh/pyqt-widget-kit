@@ -20,10 +20,11 @@ From GitHub after publishing the repository:
 python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
-From a specific GitHub release tag:
+To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
+This example uses `v3.0.3`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v3.0.2"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v3.0.3"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -55,8 +56,24 @@ selector.show()
 app.exec()
 ```
 
-Interactive scatter figures are available when points need metadata, click
-signals, or rectangular selection:
+## Inputs and editable lists
+
+- `RegexLineEdit` and `StringFilterLineEdit` update their validity before
+  emitting `textChanged`. An invalid filter matches no records. An empty or
+  disabled filter matches every record.
+- `SearchableComboBox` searches existing items. Accepting a suggestion emits
+  `activated` once. Pressing Enter on free text leaves the list unchanged.
+- In `HistoryComboBox`, press Up to browse older entries and Down to return
+  to the draft.
+- `DynamicRowListWidget.from_list()` expects one value per editor in factory
+  order. If a row cannot be restored, the existing rows stay intact. Spin
+  box values must fit the configured range, and `QSpinBox` requires a whole
+  number.
+
+## Charts
+
+Use `ScatterFigureWidget` for points with metadata, click signals, or
+rectangular selection.
 
 ```python
 from pyqt_widget_kit import ScatterFigureWidget
@@ -72,9 +89,14 @@ figure.pointClicked.connect(print)
 figure.show()
 ```
 
-`BaseFigureWidget` provides a hover toolbar for common chart actions. The
-plot-options button opens a dialog for choosing line, marker, or combined
-display; changing marker size and line width; and editing both axis titles:
+Point clicks and rectangle selections return the original data coordinates,
+including on logarithmic axes. The fields `series`, `index`, `x`, `y`, and
+`metadata` are reserved. The full caller-supplied dictionary is available in
+`point["metadata"]`. Other keys such as `filepath` are also available directly.
+Selection ignores hidden series and emits an empty list when cleared.
+
+`BaseFigureWidget` includes a toolbar for changing the plot title, axis titles,
+lines, and markers.
 
 ```python
 from pyqt_widget_kit import BaseFigureWidget
@@ -85,18 +107,27 @@ figure.set_titles("", "Sample", "Value")
 figure.show()
 ```
 
-Move the pointer over the chart and select the gear button to open the dialog.
-Accepted changes are applied to the figure immediately; cancelling leaves the
-current options unchanged.
+Hover over the chart or focus it and press **Alt+T** to reach the toolbar.
+Use **Tab** to move between controls, **Space** to activate one, and **Esc**
+to leave the toolbar. On narrow charts, open **More plot actions** for the
+remaining controls. The gear opens plot options. **Auto range** fits the
+visible series in one step.
+
+## Icons
+
+Use a package-relative SVG path for a button that follows the Qt palette.
+For example, `IconButton("svg/folder.svg", "Browse")` uses the bundled folder
+icon. Missing interface icons display `svg/dummy.svg`. See [icons.md](icons.md)
+for the list and chart icons and how to add artwork.
 
 ## Stylesheets
 
-The package enforces core widget proportions in Python code, so imported
-widgets have sensible sizes even without any stylesheet. Colors stay under the
-host application's control.
+Input fields and list rows follow the font size. Invalid inputs show an
+error indicator and expose the reason to assistive technology even without
+the optional stylesheet.
 
-An optional QSS stylesheet is bundled for developers who want the package's
-palette-based borders and validation visuals:
+Load the bundled stylesheet to add palette-based borders, focus outlines,
+and distinct styles for selected pills.
 
 ```python
 from PyQt6 import QtWidgets
@@ -136,12 +167,14 @@ GitHub release notes are generated from merged pull requests. Use labels such
 as `breaking-change`, `enhancement`, `bug`, `documentation`, and
 `dependencies` to place changes in the right release-note section.
 
-To publish a release, update `pyproject.toml` and `CHANGELOG.md`, commit the
-changes, then push the matching version tag:
+To publish a release, update `pyproject.toml` and `CHANGELOG.md` and commit
+the changes. The following commands read the installed project version from
+an up-to-date editable installation and push the matching tag.
 
 ```bash
-git tag -a v3.0.2 -m "v3.0.2"
-git push origin main v3.0.2
+tag="v$(python -c 'from importlib.metadata import version; print(version("pyqt-widget-kit"))')"
+git tag -a "$tag" -m "$tag"
+git push origin main "$tag"
 ```
 
 The release workflow runs automatically for pushed `vX.Y.Z` tags. If the tag
@@ -153,7 +186,7 @@ workflow creates it from the selected commit before publishing the release.
 
 ```text
 src/pyqt_widget_kit/        Package source code
-src/pyqt_widget_kit/ico/    Bundled icons used by the widgets
+src/pyqt_widget_kit/svg/    Bundled interface and file-type icons
 tests/                    Automated tests
 examples/                 Small runnable examples
 ```
