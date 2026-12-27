@@ -47,6 +47,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Automatic icon buttons, switches and ratings match Qt button heights
+  when the font has fractional pixel measurements.
 - In Native mode with Fusion, pills, panels, lists and multiline editors
   now match the border color of standard Qt inputs in both light and dark themes.
 - Themed tooltips now follow palette changes on Windows even when Qt uses

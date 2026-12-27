@@ -105,6 +105,22 @@ def test_room_for_larger_fonts(app):
             field.deleteLater()
 
 
+def test_fractional_font_metrics_match_qt_button_height(app):
+    kit.apply_theme(app, density="dense")
+    font = QtGui.QFont("Arial")
+    font.setHintingPreference(QtGui.QFont.HintingPreference.PreferNoHinting)
+    reference = QtWidgets.QPushButton("Next")
+    controls = (kit.AddButton(), kit.OnOffButton(), kit.StarRatingWidget())
+    for pixels in (16, 18, 19, 25, 30):
+        font.setPixelSize(pixels)
+        for widget in (reference, *controls):
+            widget.setFont(font)
+            widget.ensurePolished()
+        expected = reference.sizeHint().height()
+        for widget in controls:
+            assert widget.sizeHint().height() == expected, (pixels, type(widget).__name__)
+
+
 def test_variant_feedback_preserves_dimensions(app):
     with pytest.raises(ValueError, match="variant"):
         kit.Button("Bad", variant="invalid")

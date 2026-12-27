@@ -57,7 +57,10 @@ class DesignMetrics:
 
     def height_for(self, widget: QtWidgets.QWidget) -> int:
         """Match the content and padding of one themed row at the widget's font."""
-        return self.control_height + max(0, widget.fontMetrics().height() - 16)
+        # QPushButton measures a label. With fractional font metrics this can
+        # differ by a pixel from the separately rounded ascent and descent.
+        label = widget.fontMetrics().size(QtCore.Qt.TextFlag.TextShowMnemonic, "X")
+        return self.control_height + max(0, label.height() - 16)
 
     @property
     def vertical(self) -> int:
