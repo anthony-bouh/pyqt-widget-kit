@@ -1,27 +1,37 @@
-.QPushButton, _ActionButton, QToolButton {
+/* Labeled actions have no editor inset. Reserve the same two pixels in padding. */
+.QPushButton, Button, IconButton[flat="false"], QToolButton {
     background: palette(button);
     color: palette(button-text);
     border: $border solid palette(mid);
     border-radius: $radius;
-    padding: $vertical $pad;
-    min-height: $inner;
+    padding: $button_pad $pad;
+    min-height: 16px;
 }
-_ActionButton[text=""] { padding: 0; min-height: 0; }
-QToolButton { padding: $small; }
-.QPushButton:flat, _ActionButton:flat, QToolButton:auto-raise {
+IconButton[variant="flat"] { padding: $button_pad $pad; min-height: 16px; }
+IconButton[text=""] { padding: 0; min-height: 0; }
+/* Qt reserves an extra three pixels around a tool button's contents. */
+QToolButton { padding: $tool_pad $vertical $vertical $tool_pad; }
+.QPushButton:flat, Button:flat, IconButton:flat, QToolButton:auto-raise {
     background: transparent;
     border-color: transparent;
 }
-.QPushButton:hover, .QPushButton:focus, _ActionButton:hover, _ActionButton:focus,
+.QPushButton:hover, .QPushButton:focus, Button:hover, Button:focus,
+IconButton:hover, IconButton:focus,
 QToolButton:hover, QToolButton:focus {
     border-color: palette(highlight);
 }
-.QPushButton:pressed, .QPushButton:checked, _ActionButton:pressed, _ActionButton:checked,
+.QPushButton:pressed, .QPushButton:checked, Button:pressed, Button:checked,
+_ActionButton:checked,
 QToolButton:pressed, QToolButton:checked {
     background: palette(highlight);
     color: palette(highlighted-text);
 }
-.QPushButton:disabled, _ActionButton:disabled, QToolButton:disabled {
+/* Symbolic toolbar icons use button text on a neutral surface. */
+.IconButton:checked, IconButton:pressed:!checked {
+    background: palette(alternate-base);
+    border-color: palette(highlight);
+}
+.QPushButton:disabled, Button:disabled, IconButton:disabled, QToolButton:disabled {
     background: palette(alternate-base);
     color: $muted;
     border-color: palette(mid);

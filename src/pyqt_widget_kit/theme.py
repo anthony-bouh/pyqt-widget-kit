@@ -11,7 +11,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from .resources import _render_stylesheet, resource_path
 
 Theme = Literal["light", "dark", "system"]
-Density = Literal["native", "compact", "comfortable"]
+Density = Literal["native", "dense", "compact", "comfortable"]
 
 # Shared dimensions in logical pixels. Native icons can be smaller than the cap.
 ICON_INSET = 3  # One pixel for the outline and two clear pixels each side.
@@ -35,23 +35,60 @@ _APPLICATION_SHEETS = (
 
 
 @dataclass(frozen=True)
-class _Metrics:
-    height: int
-    radius: int
-    padding: int
-    icon: int
-    gap: int
-    border: int = 1
+class DesignMetrics:
+    """Shared logical pixels for a density. Qt scales them for the display."""
+
+    control_height: int = 22
+    button_min_width: int = 104
+    icon_size: int = 16
+    inline_icon_size: int = 12
+    border_width: int = 1
+    border_radius: int = 4
+    spacing: int = 6
+    margin: int = 10
+    section_spacing: int = 14
+    padding: int = 5
+    inner_spacing: int = 4
+
+    @property
+    def small_icon_size(self) -> int:
+        """Base size for indicators, slider handles and stars outside line edits."""
+        return self.icon_size - 2
+
+    def height_for(self, widget: QtWidgets.QWidget) -> int:
+        """Match the content and padding of one themed row at the widget's font."""
+        return self.control_height + max(0, widget.fontMetrics().height() - 16)
 
     @property
     def vertical(self) -> int:
-        return (self.height - 18) // 2 - self.border
+        """Leave 18 pixels for the content. Larger fonts expand the control."""
+        return (self.control_height - 18) // 2 - self.border_width
 
 
 _METRICS = {
-    "comfortable": _Metrics(height=32, radius=6, padding=9, icon=16, gap=8),
-    "compact": _Metrics(height=26, radius=5, padding=5, icon=14, gap=5),
+    "dense": DesignMetrics(),
+    "compact": DesignMetrics(
+        control_height=26, border_radius=5, spacing=8, margin=12, section_spacing=16, inner_spacing=5,
+        inline_icon_size=14,
+    ),
+    "comfortable": DesignMetrics(
+        control_height=32, border_radius=6, spacing=10, margin=16, section_spacing=20,
+        icon_size=18, inline_icon_size=16, padding=9, inner_spacing=8,
+    ),
 }
+
+
+class _LayoutNotifier(QtCore.QObject):
+    changed = QtCore.pyqtSignal()
+
+
+def _metrics_changed() -> QtCore.pyqtBoundSignal:
+    """Layouts can outlive a theme session, including through restore_theme()."""
+    app = QtWidgets.QApplication.instance()
+    if not hasattr(app, "_widget_kit_layouts"):
+        app._widget_kit_layouts = _LayoutNotifier(app)
+    return app._widget_kit_layouts.changed
+
 
 # Window, surface, alternate surface, controls, text, muted, border, accent, error.
 _COLORS = {
@@ -77,21 +114,33 @@ def _foreground(color: QtGui.QColor) -> str:
     return "#101820" if luminance > 0.2 else "#ffffff"
 
 
-def _metrics() -> _Metrics | None:
+def _density() -> Density | None:
+    """Return the active spacing mode, or None when the host controls sizing."""
     session = getattr(QtWidgets.QApplication.instance(), "_widget_kit_theme", None)
-    return _METRICS.get(session.density) if session else None
+    return session.density if session else None
+
+
+def design_metrics(density: Density | None = None) -> DesignMetrics | None:
+    """Get a named profile or the active one. Host and native sizing use Qt."""
+    if density is None:
+        density = _density()
+    if density is None or density == "native":
+        return None
+    if density not in _METRICS:
+        raise ValueError(f"Unknown density {density!r}")
+    return _METRICS[density]
 
 
 def _layout_spacing() -> int:
     """Let the host style supply native layout spacing."""
-    metrics = _metrics()
-    return metrics.gap if metrics else -1
+    metrics = design_metrics()
+    return metrics.inner_spacing if metrics else -1
 
 
-def _icon_size(widget: QtWidgets.QWidget) -> int:
-    metrics = _metrics()
+def _icon_size(widget: QtWidgets.QWidget, *, inline: bool = False) -> int:
+    metrics = design_metrics()
     if metrics:
-        return metrics.icon
+        return metrics.inline_icon_size if inline else metrics.small_icon_size
     return widget.style().pixelMetric(QtWidgets.QStyle.PixelMetric.PM_SmallIconSize, None, widget)
 
 
@@ -106,7 +155,7 @@ def _error_color(palette: QtGui.QPalette) -> str:
 
 
 def _style_values(
-    metrics: _Metrics | None = None, palette: QtGui.QPalette | None = None, error: str | None = None,
+    metrics: DesignMetrics | None = None, palette: QtGui.QPalette | None = None, error: str | None = None,
 ) -> dict[str, str]:
     """Resolve the same dimensions for named sheets and the full theme."""
     m = metrics or _METRICS["comfortable"]
@@ -121,9 +170,18 @@ def _style_values(
     progress = QtGui.QColor.fromRgbF(*(
         0.4 * accent + 0.6 * surface for accent, surface in zip(highlight.getRgbF(), base.getRgbF())
     ))
+    # Qt adds the base style's spin frame to the editor hint even under QSS.
+    # Measure without a widget so an existing theme cannot affect the result.
+    spin_extra = 0
+    if isinstance(app, QtWidgets.QApplication):
+        spin = QtWidgets.QStyleOptionSpinBox()
+        spin.frame = True
+        content = QtCore.QSize(100, 18)
+        extent = app.style().sizeFromContents(QtWidgets.QStyle.ContentsType.CT_SpinBox, spin, content)
+        spin_extra = max(0, extent.height() - content.height())
     pill = "border-radius: 0.75em; padding: 0.25em 0.85em;"
     if metrics is not None:
-        pill = f"min-height: 18px; border-radius: {m.height // 2}px; padding: {m.vertical}px {m.padding + 3}px;"
+        pill = f"min-height: 16px; border-radius: {m.control_height // 2}px; padding: {m.vertical + 1}px {m.padding + 3}px;"
     elif isinstance(app, QtWidgets.QApplication):
         # Ask the base style for the button chrome, independent of previous QSS.
         height = QtGui.QFontMetrics(app.font()).height()
@@ -133,12 +191,15 @@ def _style_values(
         extra = max(0, size.height() - height - 2)
         pill = (f"border-radius: {size.height() // 2}px; "
                 f"padding: {extra // 2}px 0.85em {extra - extra // 2}px 0.85em;")
+    small_icon = m.small_icon_size
     sizes = {
-        "border": m.border, "radius": m.radius, "pad": m.padding, "gap": m.gap,
-        "vertical": m.vertical, "inner": m.height - 2 * (m.vertical + m.border),
-        "small": max(2, m.gap // 2), "indicator": m.icon - 2, "round": m.icon // 2,
-        "handle": m.icon - 4, "overlap": -(m.icon - 4) // 2, "arrow": m.icon + m.gap,
-        "scroll": m.icon - 2, "scroll_radius": (m.icon - 2) // 2,
+        "border": m.border_width, "radius": m.border_radius, "pad": m.padding, "gap": m.inner_spacing,
+        "button_pad": m.vertical + 1, "tool_pad": m.vertical - 1,
+        "spin_top": m.vertical - spin_extra // 2, "spin_bottom": m.vertical - (spin_extra + 1) // 2,
+        "vertical": m.vertical, "inner": m.control_height - 2 * (m.vertical + m.border_width),
+        "small": max(2, m.inner_spacing // 2), "indicator": small_icon - 2, "round": small_icon // 2,
+        "handle": small_icon - 4, "overlap": -(small_icon - 4) // 2, "arrow": small_icon + m.inner_spacing,
+        "scroll": small_icon - 2, "scroll_radius": (small_icon - 2) // 2,
     }
     return {
         **{key: f"{value}px" for key, value in sizes.items()},
@@ -165,6 +226,24 @@ def _palette(theme: str, accent: str | None) -> QtGui.QPalette:
     for name in (role.Text, role.ButtonText, role.WindowText, role.Highlight):
         palette.setColor(disabled, name, QtGui.QColor(muted))
     return palette
+
+
+def _native_borders(style: QtWidgets.QStyle, palette: QtGui.QPalette) -> str:
+    """Match kit outlines to native controls without changing their size hints."""
+    # An existing stylesheet wraps the base style as a child of QStyleSheetStyle.
+    if style.objectName() != "fusion" and style.findChild(QtWidgets.QStyle, "fusion") is None:
+        return ""
+
+    # Fusion derives button and editor outlines from Window. Its view frames
+    # use a lighter shade, while kit borders use Mid.
+    border = palette.window().color().darker(140)
+    palette.setColor(QtGui.QPalette.ColorRole.Mid, border)
+    palette.setColor(QtGui.QPalette.ColorRole.Dark, border)
+    panel = QtWidgets.QFrame.Shape.StyledPanel.value
+    return (
+        f'QAbstractItemView[frameShape="{panel}"], QTextEdit[frameShape="{panel}"], '
+        f'QPlainTextEdit[frameShape="{panel}"] {{ border: 1px solid palette(mid); }}'
+    )
 
 
 def _scheme_name(scheme: QtCore.Qt.ColorScheme) -> str:
@@ -212,6 +291,10 @@ class _ThemeSession:
         values = _style_values(_METRICS.get(self.density), palette, self.error or _COLORS[mode][-1])
         sheets = ("widgets.qss",) if self.density == "native" else _APPLICATION_SHEETS
         rules = [_render_stylesheet(name, values) for name in sheets]
+        if self.density == "native":
+            rules.append(_native_borders(app.style(), palette))
+            # Windows can keep a separate tooltip palette after app.setPalette().
+            rules.append("QToolTip { color: palette(text); background: palette(base); border: 1px solid palette(mid); }")
         if self.extra_qss:
             rules.append(self.extra_qss)
         _apply_style(app, palette, "\n\n".join(rules))
@@ -236,8 +319,9 @@ def apply_theme(
     """
     if theme not in ("light", "dark", "system"):
         raise ValueError("theme must be 'light', 'dark' or 'system'")
-    if density is not None and density not in ("native", "compact", "comfortable"):
-        raise ValueError("density must be 'native', 'compact' or 'comfortable'")
+    if density is not None and density != "native" and density not in _METRICS:
+        raise ValueError("density must be 'native', 'dense', 'compact' or 'comfortable'")
+    previous_density = _density()
     session = getattr(app, "_widget_kit_theme", None) or _ThemeSession(app)
     # Validate both colors before changing the current subscription or palette.
     accent_color = session.accent if isinstance(accent, _Keep) else (_color(accent).name() if accent else None)
@@ -252,6 +336,8 @@ def apply_theme(
     else:
         session.stop_following()
         session.render(app, theme)
+    if previous_density != session.density:
+        _metrics_changed().emit()
 
 
 def restore_theme(app: QtWidgets.QApplication) -> None:
@@ -262,3 +348,4 @@ def restore_theme(app: QtWidgets.QApplication) -> None:
     session.stop_following()
     del app._widget_kit_theme
     _apply_style(app, session.palette, session.sheet)
+    _metrics_changed().emit()

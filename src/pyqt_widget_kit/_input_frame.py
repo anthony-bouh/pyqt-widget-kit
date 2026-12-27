@@ -4,7 +4,7 @@ from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSize, Qt
 
 from .buttons import IconButton
-from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, INLINE_MARGIN, INLINE_SPACING, _icon_size
+from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, INLINE_MARGIN, INLINE_SPACING, _density, _icon_size
 
 
 class InputFrame(QtWidgets.QFrame):
@@ -23,8 +23,7 @@ class InputFrame(QtWidgets.QFrame):
         layout.addWidget(self._line_edit)
         self._controls = QtWidgets.QHBoxLayout(self._line_edit)
         self._controls.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetNoConstraint)
-        # Clear the native frame on all sides, including checked button borders.
-        self._controls.setContentsMargins(*(INLINE_MARGIN,) * 4)
+        self._update_control_margins()
         self._controls.setSpacing(INLINE_SPACING)
         self._secondary: dict[IconButton, str] = {}
         self._overflow: IconButton | None = None
@@ -40,6 +39,8 @@ class InputFrame(QtWidgets.QFrame):
         self._add_action(self._error)
 
     def _add_action(self, button: IconButton) -> None:
+        # The editor owns the size of its inset actions.
+        button._inline = True
         button.setFlat(True)
         button.setAutoDefault(False)
         self._controls.addWidget(button)
@@ -66,10 +67,15 @@ class InputFrame(QtWidgets.QFrame):
             action.triggered.connect(button.click)
         self._menu.popup(self._overflow.mapToGlobal(self._overflow.rect().bottomLeft()))
 
+    def _update_control_margins(self) -> None:
+        # Leave one clear pixel between the 18 px hover outline and the dense field's border.
+        margin = 2 if _density() == "dense" else INLINE_MARGIN
+        self._controls.setContentsMargins(*(margin,) * 4)
+
     def _update_controls(self) -> None:
         # Fit the actions to the editor without increasing its native height.
         available = self._line_edit.contentsRect().marginsRemoved(self._controls.contentsMargins())
-        preferred = _icon_size(self._line_edit) + 2 * ICON_INSET
+        preferred = _icon_size(self._line_edit, inline=True) + 2 * ICON_INSET
         side = max(1, min(available.height(), DEFAULT_ICON_BUTTON_SIZE, preferred))
         size = QSize(side, side)
         if self._overflow is not None:
@@ -131,6 +137,9 @@ class InputFrame(QtWidgets.QFrame):
         if obj is self._line_edit:
             if event.type() in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
                 self._set_state("focused", event.type() == QEvent.Type.FocusIn)
+            elif event.type() == QEvent.Type.StyleChange:
+                self._update_control_margins()
+                self._update_controls()
             elif event.type() in (
                 QEvent.Type.LayoutRequest, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutDirectionChange,
             ):

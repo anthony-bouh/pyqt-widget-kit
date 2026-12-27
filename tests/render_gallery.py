@@ -13,7 +13,7 @@ os.environ["QT_SCALE_FACTOR"] = "1"
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 from pyqt_widget_kit import FileLineEdit, MultiSelectComboBox, OnOffButton, PillSelector, RegexLineEdit, apply_theme
-from pyqt_widget_kit.gallery import WidgetGallery
+from pyqt_widget_kit.gallery import WidgetGallery, _SWITCH_HEIGHTS
 
 
 def reference_app(*, require_font: bool = True) -> QtWidgets.QApplication:
@@ -56,7 +56,8 @@ def input_checks(app: QtWidgets.QApplication, path: Path, density: str, check: b
     narrow.addWidget(QtWidgets.QLabel("Invalid pattern"))
     narrow.addStretch()
     field = RegexLineEdit(multi_regex_enabled=True)
-    field.setFixedWidth(140)
+    # Keep the trailing actions in overflow even with the smaller dense icons.
+    field.setFixedWidth(128 if density == "dense" else 140)
     narrow.addWidget(field)
     form.addLayout(narrow)
     files = [FileLineEdit(text=filename, mode="save") for filename in ("readings.csv", "notes.txt")]
@@ -110,6 +111,7 @@ def main() -> None:
         ("views-dark", "Dark", "Comfortable", 4, 2),
         ("action-buttons", "Light", "Comfortable", 2, None),
         ("star-ratings", "Light", "Comfortable", 0, None),
+        ("design-dense", "Dark", "Dense", 7, None),
     ):
         gallery.theme.setCurrentText(theme)
         gallery.density.setCurrentText(density)
@@ -133,16 +135,21 @@ def main() -> None:
     apply_theme(app, "light", density="comfortable")
     switches = QtWidgets.QWidget()
     switches.setBackgroundRole(QtGui.QPalette.ColorRole.Base)
-    row = QtWidgets.QHBoxLayout(switches)
-    row.setContentsMargins(8, 4, 8, 4)
-    row.addWidget(OnOffButton())
-    row.addWidget(OnOffButton(checked=True))
+    grid = QtWidgets.QGridLayout(switches)
+    grid.setContentsMargins(12, 8, 12, 10)
+    grid.setHorizontalSpacing(14)
+    grid.setVerticalSpacing(5)
+    center = QtCore.Qt.AlignmentFlag.AlignCenter
+    for column, height in enumerate(_SWITCH_HEIGHTS):
+        grid.addWidget(QtWidgets.QLabel(f"{height} px"), 0, column, center)
+        grid.addWidget(OnOffButton(button_size=height), 1, column, center)
+        grid.addWidget(OnOffButton(button_size=height, checked=True), 2, column, center)
     switches.show()
     app.processEvents()
     capture(switches, output / "on-off.png", args.check)
     switches.close()
 
-    for density in ("native", "compact", "comfortable"):
+    for density in ("native", "dense", "compact", "comfortable"):
         input_checks(app, output / f"inputs-{density}.png", density, args.check)
 
 

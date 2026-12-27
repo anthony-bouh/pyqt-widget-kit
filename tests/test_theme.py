@@ -15,7 +15,7 @@ from PyQt6.QtTest import QTest
 from pyqt_widget_kit import (
     AddButton, DeleteButton, DirectoryLineEdit, DynamicRowListWidget, EditableStringListWidget, FileLineEdit,
     FloatSlider, HistoryComboBox, IconButton,
-    MultiSelectComboBox, OnOffButton, RegexLineEdit, RemoveButton, SearchableComboBox, StringFilterLineEdit,
+    MultiSelectComboBox, OnOffButton, PillButton, RegexLineEdit, RemoveButton, SearchableComboBox, StringFilterLineEdit,
     apply_theme, load_stylesheets, restore_theme,
 )
 
@@ -123,7 +123,7 @@ def test_inline_actions_stay_square_and_clear_the_frame(app, style):
     try:
         pairs[2][1].setMultiRegexEnabled(True)
         pairs[2][1].setText("[")
-        for mode in ("host", "kit", "native", "compact", "comfortable", "native"):
+        for mode in ("host", "kit", "native", "dense", "compact", "comfortable", "dense", "native"):
             if mode == "kit":
                 app.setStyleSheet(load_stylesheets())
             elif mode != "host":
@@ -142,6 +142,9 @@ def test_inline_actions_stay_square_and_clear_the_frame(app, style):
                     assert button.width() == button.height()
                     icon = button.iconSize()
                     assert 0 < icon.width() == icon.height() <= button.width() - 6
+                    if mode == "dense":
+                        assert button.width() == 18
+                        assert icon.width() == 12
     finally:
         host.close()
 
@@ -258,7 +261,7 @@ def test_theme_switches_on_a_live_form(app, size):
     slider = FloatSlider()
     try:
         for mode, density, height, icon, gap in (
-            ("light", "comfortable", 32, 16, 8), ("dark", "compact", 26, 14, 5),
+            ("light", "comfortable", 32, 16, 8), ("dark", "dense", 22, 12, 4), ("dark", "compact", 26, 14, 5),
             ("dark", "native", 0, 0, 0), ("light", "compact", 26, 14, 5),
         ):
             apply_theme(app, mode, density=density, accent="#745bce", error="#c43753")
@@ -282,6 +285,46 @@ def test_theme_switches_on_a_live_form(app, size):
     finally:
         host.close()
         slider.close()
+
+
+def test_native_neutral_borders_match_the_qt_editor(app):
+    app.setStyle("Fusion")
+    host = QtWidgets.QWidget()
+    layout = QtWidgets.QVBoxLayout(host)
+    line = QtWidgets.QLineEdit()
+    pill = PillButton("Option")
+    views = [QtWidgets.QListWidget(), EditableStringListWidget(), QtWidgets.QTextEdit(), QtWidgets.QPlainTextEdit()]
+    frameless = QtWidgets.QListWidget()
+    frameless.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+    controls = [FileLineEdit(), QtWidgets.QComboBox(), QtWidgets.QPushButton("Apply"), pill, *views]
+    for widget in (line, *controls, frameless):
+        layout.addWidget(widget)
+    host.show()
+
+    def top_border(widget):
+        image = widget.grab().toImage()
+        return image.pixelColor(image.width() // 2, 0)
+
+    try:
+        _settle(app)
+        widths = [view.frameWidth() for view in views]
+        for mode in ("light", "dark"):
+            apply_theme(app, mode, density="native")
+            host.setFocus()
+            _settle(app)
+            expected = top_border(line)
+            assert expected.name() == app.palette().mid().color().name()
+            for widget in controls:
+                assert top_border(widget).name() == expected.name(), type(widget).__name__
+            assert [view.frameWidth() for view in views] == widths
+            assert frameless.frameWidth() == 0
+            line.setFocus()
+            _settle(app)
+            assert top_border(line) != expected
+            apply_theme(app, mode, density="compact")
+            _settle(app)
+    finally:
+        host.close()
 
 
 def test_theme_keeps_windows_alive_only_during_restyle(app, monkeypatch):
@@ -352,6 +395,44 @@ def test_system_theme_lifecycle_and_override_order(app, monkeypatch):
         assert app.styleSheet() == _HOST_QSS and app.palette() == original
     finally:
         field.close()
+
+
+@pytest.mark.parametrize("density", ["native", "compact", "comfortable"])
+def test_tooltips_and_menus_follow_the_host_palette(app, density):
+    # Some platforms keep an independent system tooltip palette.
+    app.setStyle("Fusion")
+    original = QtWidgets.QToolTip.palette()
+    custom = QtGui.QPalette(original)
+    custom.setColor(QtGui.QPalette.ColorRole.ToolTipBase, QtGui.QColor("#db82cf"))
+    QtWidgets.QToolTip.setPalette(custom)
+    host = QtWidgets.QLineEdit()
+    host.show()
+    menu = host.createStandardContextMenu()
+    try:
+        for mode in ("light", "dark"):
+            apply_theme(app, mode, density=density)
+            _settle(app)
+            palette = app.palette()
+            late = host.createStandardContextMenu()
+            for popup in (menu, late):
+                popup.resize(popup.sizeHint())
+                image = popup.grab().toImage()
+                bg = image.pixelColor(image.width() - 7, image.height() - 6)
+                assert abs(bg.lightness() - palette.base().color().lightness()) < 15
+            late.deleteLater()
+            QtWidgets.QToolTip.showText(host.mapToGlobal(QtCore.QPoint(3, 3)), mode, host)
+            _settle(app)
+            tip = next(w for w in app.topLevelWidgets()
+                       if isinstance(w, QtWidgets.QLabel) and w.windowType() == Qt.WindowType.ToolTip
+                       and w.text() == mode)
+            image = tip.grab().toImage()
+            inset = round(2 * image.devicePixelRatio())
+            assert image.pixelColor(inset, inset) == palette.base().color()
+    finally:
+        QtWidgets.QToolTip.hideText()
+        QtWidgets.QToolTip.setPalette(original)
+        menu.deleteLater()
+        host.close()
 
 
 def test_multi_select_popup_mouse_and_keyboard_after_switch(app):
@@ -470,7 +551,7 @@ def test_plot_overlays_follow_palette_without_recoloring_data(app):
         chart.close()
 
 
-def test_switch_track_matches_push_button_height(app):
+def test_switch_track_matches_push_button_height_in_compact_and_comfortable_modes(app):
     host = QtWidgets.QWidget()
     layout = QtWidgets.QHBoxLayout(host)
     reference = QtWidgets.QPushButton("Apply")
@@ -483,7 +564,7 @@ def test_switch_track_matches_push_button_height(app):
             font = host.font()
             font.setPointSize(point_size)
             host.setFont(font)
-            for density in ("comfortable", "compact", "native"):
+            for density in ("comfortable", "compact"):
                 apply_theme(app, density=density)
                 _settle(app)
                 for switch in switches:
@@ -496,6 +577,33 @@ def test_switch_track_matches_push_button_height(app):
                         assert image.pixelColor(x, y) != image.pixelColor(0, y)
     finally:
         host.close()
+
+
+def test_native_switch_defaults_to_16px_and_respects_overrides(app):
+    button = OnOffButton()
+    host_size = button.sizeHint()
+    apply_theme(app, density="native")
+    assert button.sizeHint() == QtCore.QSize(36, 16)
+    assert OnOffButton(button_size=24).sizeHint() == QtCore.QSize(54, 24)
+    button.setSwitchHeight(22)
+    assert button.sizeHint().height() == 22
+    button.setSwitchHeight(None)
+    assert button.sizeHint().height() == 16
+
+    # A large label needs more space, but the track stays centered at 16 px.
+    button.setText("Live updates")
+    font = button.font()
+    font.setPointSize(18)
+    button.setFont(font)
+    button.resize(button.sizeHint())
+    assert button.height() >= button.fontMetrics().height() > 16
+    image = button.grab().toImage()
+    x = round(18 * image.devicePixelRatio())
+    track = [y for y in range(image.height()) if image.pixelColor(x, y) != image.pixelColor(0, y)]
+    assert len(track) == pytest.approx(16 * image.devicePixelRatio(), abs=1)
+
+    restore_theme(app)
+    assert OnOffButton().sizeHint() == host_size
 
 
 def test_checked_switch_icon_tracks_the_button_foreground(app):
@@ -525,6 +633,10 @@ def test_switch_thumb_and_track_follow_state_and_layout(app, density):
     def sides():
         image = button.grab().toImage()
         y = image.height() // 2
+        # Both ends are solid across the middle, including the exposed track.
+        for start, end in ((0.13, 0.28), (0.72, 0.87)):
+            band = range(round(image.width() * start), round(image.width() * end))
+            assert len({image.pixel(x, y) for x in band}) == 1
         return [image.pixelColor(round(image.width() * x), y) for x in (0.32, 0.68)]
 
     try:

@@ -1,30 +1,32 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSize
 from PyQt6.QtGui import QIcon
 
 from .resources import _source_icon, _tinted_pixmap
-from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, _error_color, _icon_size, _metrics
+from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, _density, _error_color, _icon_size, design_metrics
 
 
 class _SymbolicIconEngine(QtGui.QIconEngine):
     """Render a monochrome SVG at the requested scale using the current palette."""
 
     def __init__(
-        self, source: QIcon, palette: QtGui.QPalette, *, destructive: bool, checked_fill: bool,
+        self, source: QIcon, palette: QtGui.QPalette, *, destructive: bool, checked_fill: bool, flat: bool,
     ) -> None:
         super().__init__()
         self.source = source
         self.palette = palette
         self.destructive = destructive
         self.checked_fill = checked_fill
+        self.flat = flat
 
     def clone(self) -> _SymbolicIconEngine:
         return _SymbolicIconEngine(
-            self.source, self.palette, destructive=self.destructive, checked_fill=self.checked_fill,
+            self.source, self.palette, destructive=self.destructive, checked_fill=self.checked_fill, flat=self.flat,
         )
 
     def paint(self, painter: QtGui.QPainter, rect: QtCore.QRect, mode: QIcon.Mode, state: QIcon.State) -> None:
@@ -36,7 +38,7 @@ class _SymbolicIconEngine(QtGui.QIconEngine):
         disabled = mode == QIcon.Mode.Disabled
         color = self.palette.color(group.Disabled if disabled else group.Active, QtGui.QPalette.ColorRole.ButtonText)
         if not disabled:
-            if self.checked_fill and state == QIcon.State.On and _metrics() is not None:
+            if state == QIcon.State.On and (self.flat or (self.checked_fill and design_metrics() is not None)):
                 color = self.palette.highlightedText().color()
             elif self.destructive:
                 color = QtGui.QColor(_error_color(self.palette))
@@ -44,7 +46,30 @@ class _SymbolicIconEngine(QtGui.QIconEngine):
         return _tinted_pixmap(self.source, size, color, mode, state)
 
 
+ButtonVariant = Literal["default", "primary", "danger", "flat", "subtle"]
+_ButtonSize = int | None | Literal["auto"]
+
+
+def _set_variant(button: QtWidgets.QPushButton, variant: ButtonVariant) -> None:
+    if variant not in ("default", "primary", "danger", "flat", "subtle"):
+        raise ValueError(f"Unknown button variant {variant!r}")
+    button.setProperty("variant", variant)
+    if variant == "flat":
+        button.setFlat(True)
+        button.setAttribute(QtCore.Qt.WidgetAttribute.WA_Hover)
+
+
+class Button(QtWidgets.QPushButton):
+    """Standard Qt push button with optional emphasis from the kit theme."""
+
+    def __init__(self, *args, variant: ButtonVariant = "default", **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        _set_variant(self, variant)
+
+
 class IconButton(QtWidgets.QPushButton):
+    """Use symbolic=True to tint a custom icon and variant="flat" for borderless actions."""
+
     _destructive = False
     _checked_fill = False
 
@@ -53,17 +78,23 @@ class IconButton(QtWidgets.QPushButton):
         icon: str | Path | QIcon,
         tooltip: str = "",
         *args,
-        button_size: int | None = DEFAULT_ICON_BUTTON_SIZE,
+        button_size: _ButtonSize = "auto",
         icon_size: int | None = None,
+        symbolic: bool | None = None,
+        variant: ButtonVariant = "default",
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
+        _set_variant(self, variant)
         self._icon_palette = self.palette()
-        self.setIcon(icon if isinstance(icon, QIcon) else self._button_icon(str(icon)))
-        self._fixed_button = button_size is not None
+        self._symbolic = symbolic
+        self._flat_variant = variant == "flat"
+        self.setIcon(self._button_icon(icon))
+        self._button_size = button_size
+        self._fixed_button = button_size is not None and not self.text()
+        self._inline = False
         self._auto_icon_size = icon_size is None
-        if button_size is not None:
-            self.setFixedSize(button_size, button_size)
+        self._update_square()
         if icon_size is None:
             self._update_auto_icon_size()
         else:
@@ -72,24 +103,99 @@ class IconButton(QtWidgets.QPushButton):
             self.setToolTip(tooltip)
             self.setAccessibleName(tooltip)
 
-    def _button_icon(self, path: str) -> QIcon:
-        """Tint the kit's interface icons and leave custom and file-type icons as supplied."""
-        source = _source_icon(path)
-        name = Path(path)
-        if name.parent == Path("svg") and name.suffix == ".svg":
-            if source.isNull():
+    def setIconSource(self, icon: str | Path | QIcon, *, symbolic: bool | None = None) -> None:
+        """Replace the artwork, retaining the current tint policy unless explicitly changed."""
+        if symbolic is not None:
+            self._symbolic = symbolic
+        self.setIcon(self._button_icon(icon))
+
+    def _button_icon(self, icon: str | Path | QIcon) -> QIcon:
+        """Only kit interface SVGs are symbolic by default."""
+        if isinstance(icon, QIcon):
+            source = icon
+            interface = destructive = False
+        else:
+            source = _source_icon(str(icon))
+            path = Path(icon)
+            interface = path.parent == Path("svg") and path.suffix == ".svg"
+            destructive = interface and path.name in ("trash.svg", "diamond-exclamation.svg")
+            if interface and source.isNull():
                 source = _source_icon("svg/dummy.svg")
-            destructive = self._destructive or name.name in ("trash.svg", "diamond-exclamation.svg")
-            source = QIcon(_SymbolicIconEngine(
-                source, self._icon_palette, destructive=destructive, checked_fill=self._checked_fill,
-            ))
-        return source
+        tint = interface if self._symbolic is None else self._symbolic
+        if not tint or source.isNull():
+            return source
+        return QIcon(_SymbolicIconEngine(
+            source, self._icon_palette, destructive=self._destructive or destructive,
+            checked_fill=self._checked_fill, flat=self._flat_variant,
+        ))
+
+    def paintEvent(self, event: QtGui.QPaintEvent) -> None:
+        if not self._flat_variant:
+            super().paintEvent(event)
+            return
+        # Native styles can draw a bevel on checked flat buttons. Keep Qt's label
+        # rendering (including shortcuts and icon state), drawing only the fill here.
+        option = QtWidgets.QStyleOptionButton()
+        self.initStyleOption(option)
+        palette = option.palette
+        with QtGui.QPainter(self) as painter:
+            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            if self.isEnabled() and (self.isChecked() or self.isDown() or self.underMouse() or self.hasFocus()):
+                if self.isChecked():
+                    painter.setBrush(palette.highlight())
+                    palette.setBrush(QtGui.QPalette.ColorRole.ButtonText, palette.highlightedText())
+                else:
+                    painter.setBrush(palette.mid())
+                inset = 2 if self.isDown() else 0
+                painter.drawRoundedRect(self.rect().adjusted(inset, inset, -inset, -inset), 4, 4)
+            self.style().drawControl(QtWidgets.QStyle.ControlElement.CE_PushButtonLabel, option, painter, self)
+
+    def sizeHint(self) -> QSize:
+        if getattr(self, "_fixed_button", False):
+            return self.maximumSize()
+        return super().sizeHint()
+
+    def _update_square(self) -> None:
+        """Explicit dimensions and embedded actions retain their own sizing."""
+        if not self._fixed_button or self._inline:
+            return
+        edge = self._button_size
+        if edge == "auto":
+            metrics = design_metrics()
+            edge = metrics.height_for(self) if metrics else DEFAULT_ICON_BUTTON_SIZE
+        if self.minimumSize() != QSize(edge, edge) or self.maximumSize() != QSize(edge, edge):
+            self.setFixedSize(edge, edge)
+
+    def setText(self, text: str) -> None:
+        had_label = bool(self.text())
+        super().setText(text)
+        if had_label == bool(text) or not hasattr(self, "_button_size"):
+            return
+        # The stylesheet has different padding for icon-only buttons.
+        self.style().unpolish(self)
+        if self._fixed_button:
+            self.setMinimumSize(0, 0)
+            self.setMaximumSize(QtWidgets.QWIDGETSIZE_MAX, QtWidgets.QWIDGETSIZE_MAX)
+        self._fixed_button = not text and self._button_size is not None
+        self.style().polish(self)
+        self._update_square()
+        self._update_auto_icon_size()
+        self.updateGeometry()
 
     def _update_auto_icon_size(self) -> None:
         if not getattr(self, "_auto_icon_size", False):
             return
+        metrics = design_metrics()
+        # Reserve space inside the hover border independently of the editor margin.
         available = min(self.width(), self.height()) - 2 * ICON_INSET
-        edge = min(_icon_size(self), max(1, available))
+        if metrics:
+            preferred = metrics.inline_icon_size if self._inline else metrics.icon_size
+            if self.text():
+                preferred = min(preferred, 16)
+        else:
+            preferred = _icon_size(self)
+        edge = min(preferred, max(1, available))
         size = QSize(edge, edge)
         if self.iconSize() != size:
             self.setIconSize(size)
@@ -100,10 +206,9 @@ class IconButton(QtWidgets.QPushButton):
         if kind == QEvent.Type.PaletteChange and hasattr(self, "_icon_palette"):
             # Keep the palette shared with the icon engine, without retaining the widget.
             self._icon_palette.swap(self.palette())
-        elif kind in (QEvent.Type.Polish, QEvent.Type.StyleChange):
-            # Host QPushButton rules can replace the minimum set by setFixedSize.
-            if getattr(self, "_fixed_button", False) and self.minimumSize() != self.maximumSize():
-                self.setFixedSize(self.maximumSize())
+        elif kind in (QEvent.Type.Polish, QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            if getattr(self, "_fixed_button", False):
+                self._update_square()
             self._update_auto_icon_size()
         elif kind == QEvent.Type.Resize:
             self._update_auto_icon_size()
@@ -123,24 +228,19 @@ class _ActionButton(IconButton):
         text: str | None = None,
         tooltip: str | None = None,
         icon: str | Path | QIcon | None = None,
-        button_size: int | None = DEFAULT_ICON_BUTTON_SIZE,
+        button_size: _ButtonSize = "auto",
         icon_size: int | None = None,
         **kwargs,
     ) -> None:
         # Forward the usual QPushButton overloads, including (text, parent).
-        super().__init__(self._svg if icon is None else icon, "", *args,
-                         button_size=None, icon_size=icon_size, **kwargs)
         if text is not None:
-            super().setText(text)
-        self._action_size = button_size
+            kwargs["text"] = text
+        super().__init__(self._svg if icon is None else icon, "", *args,
+                         button_size=button_size, icon_size=icon_size, **kwargs)
         self._default_label = self.tr(self._label)
         self._auto_tooltip = tooltip is None
         self.setToolTip((self.text() or self._default_label) if tooltip is None else tooltip)
         self.setAccessibleName(self.text() or self.toolTip() or self._default_label)
-        if not self.text() and button_size is not None:
-            self._fixed_button = True
-            self.setFixedSize(button_size, button_size)
-            self._update_auto_icon_size()
 
     def setText(self, text: str) -> None:
         previous = self.text()
@@ -150,19 +250,6 @@ class _ActionButton(IconButton):
             self.setToolTip(text or self._default_label)
         if self.accessibleName() == old_name:
             self.setAccessibleName(text or self.toolTip() or self._default_label)
-        if bool(previous) == bool(text):
-            return
-        # The stylesheet has different padding for icon-only buttons.
-        self.style().unpolish(self)
-        if self._fixed_button:
-            self.setMinimumSize(0, 0)
-            self.setMaximumSize(QtWidgets.QWIDGETSIZE_MAX, QtWidgets.QWIDGETSIZE_MAX)
-        self._fixed_button = not text and self._action_size is not None
-        self.style().polish(self)
-        if self._fixed_button:
-            self.setFixedSize(self._action_size, self._action_size)
-        self._update_auto_icon_size()
-        self.updateGeometry()
 
 
 class AddButton(_ActionButton):
@@ -218,7 +305,8 @@ class ConfirmButton(_ActionButton):
 class OnOffButton(_ActionButton):
     """A sliding switch with an optional label and Qt's checked-state signals.
 
-    The track matches a push button's height unless button_size is set.
+    The track is 16 px high in native mode and matches a push button in
+    other modes. Set button_size to override the track height.
     Supplying a custom icon requests a checkable icon button instead.
     """
 
@@ -233,7 +321,7 @@ class OnOffButton(_ActionButton):
         # Keep explicit icon overrides as regular checkable icon buttons.
         self._icons = None
         self._switch_height = button_size
-        size = (button_size or DEFAULT_ICON_BUTTON_SIZE) if icon is not None else None
+        size = (button_size or "auto") if icon is not None else None
         super().__init__(*args, icon=icon, button_size=size, **kwargs)
         if icon is None:
             self._icons = (self.icon(), self._button_icon("svg/toggle-on.svg"))
@@ -251,11 +339,20 @@ class OnOffButton(_ActionButton):
         self.toggled.connect(self.switch)
         self.setChecked(checked)
 
+    def setSwitchHeight(self, height: int | None) -> None:
+        """Set the track height in logical pixels. None restores automatic sizing."""
+        if self._icons is not None and height != self._switch_height:
+            self._switch_height = height
+            self.updateGeometry()
+            self.update()
+
     def _track_size(self, height: int) -> QSize:
         if self._switch_height is not None:
             height = self._switch_height
         elif not self._auto_icon_size:
             height = self.iconSize().height()
+        elif _density() == "native":
+            height = 16
         height = max(1, height)
         return QSize(round(height * 36 / 16), height)
 
@@ -265,9 +362,9 @@ class OnOffButton(_ActionButton):
         # Measure a text button even for a standalone switch. Qt otherwise
         # sizes an icon-only button from its icon, ignoring the font height.
         label = self.fontMetrics().size(QtCore.Qt.TextFlag.TextShowMnemonic, self.text() or "X")
-        metrics = _metrics()
+        metrics = design_metrics()
         if metrics:
-            height = max(metrics.height, label.height() + 2 * (metrics.vertical + metrics.border))
+            height = metrics.height_for(self)
         else:
             option = QtWidgets.QStyleOptionButton()
             option.initFrom(self)
@@ -285,9 +382,9 @@ class OnOffButton(_ActionButton):
         return self.sizeHint() if self._icons is not None else super().minimumSizeHint()
 
     def _label_gap(self) -> int:
-        metrics = _metrics()
+        metrics = design_metrics()
         if metrics:
-            return metrics.gap
+            return metrics.inner_spacing
         return max(0, self.style().pixelMetric(QtWidgets.QStyle.PixelMetric.PM_CheckBoxLabelSpacing, None, self))
 
     def paintEvent(self, event) -> None:
@@ -312,7 +409,7 @@ class OnOffButton(_ActionButton):
             painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
             accent = self.palette().highlight().color()
 
-            # Use a single logical coordinate system for the thumb and both marks.
+            # Scale the track and thumb together at every height.
             painter.translate(area.topLeft())
             painter.scale(area.width() / 36, area.height() / 16)
             if self.isRightToLeft():
@@ -336,22 +433,7 @@ class OnOffButton(_ActionButton):
         painter.setBrush(color)
         painter.drawRoundedRect(QtCore.QRectF(0, 0, 36, 16), 8, 8)
 
-        # Fade out the old mark as the thumb passes over it.
-        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        if pos < 0.5:
-            ink = QtGui.QColor(255, 255, 255, round(205 * (1 - 2 * pos)))
-            painter.setPen(QtGui.QPen(ink, 1.1))
-            painter.drawEllipse(QtCore.QPointF(28.8, 8), 2.4, 2.4)
-        else:
-            ink = palette.highlightedText().color()
-            ink.setAlphaF(2 * pos - 1)
-            pen = QtGui.QPen(ink, 1.3)
-            pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.drawLine(QtCore.QLineF(7.2, 5.6, 7.2, 10.4))
-
         thumb = QtCore.QRectF(1.25 + 13 * pos, 1.25, 20.5, 13.5)
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
         painter.setBrush(QtGui.QColor(0, 0, 0, 24))
         painter.drawRoundedRect(thumb.translated(0, 0.6), 6.75, 6.75)
         painter.setBrush(QtCore.Qt.GlobalColor.white)

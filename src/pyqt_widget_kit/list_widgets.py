@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 from copy import deepcopy
 
@@ -8,9 +7,7 @@ from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, Qt, QTimer, pyqtSignal
 
 from .buttons import AddButton, DuplicateButton, IconButton, RemoveButton
-from .multi_select import MultiSelectComboBox
-from .rating import StarRatingWidget
-from .sliders import FloatSlider, RangeSlider
+from .values import _read_value, _write_value
 from .theme import INLINE_SPACING, ROW_ACTION_SIZE, ROW_HANDLE_ICON, ROW_HANDLE_SIZE, ROW_PADDING
 
 
@@ -484,7 +481,7 @@ class DynamicRowListWidget(_RowListWidget):
         self._visible = visible
 
     def _read(self, row: _ListRow) -> list:
-        return [self._get_widget_value(widget) for widget in row.editors]
+        return [_read_value(widget) for widget in row.editors]
 
     def _values(self, item: _RowItem) -> list:
         row = self.indexWidget(self.indexFromItem(item))
@@ -497,7 +494,7 @@ class DynamicRowListWidget(_RowListWidget):
         if len(values) != len(editors):
             raise ValueError(f"Expected {len(editors)} values per row, got {len(values)}")
         for widget, value in zip(editors, values):
-            self._set_widget_value(widget, value)
+            _write_value(widget, value)
 
     def _make_row(self, values: Sequence) -> _ListRow:
         row = _ListRow(self.widget_factory())
@@ -510,69 +507,6 @@ class DynamicRowListWidget(_RowListWidget):
             self._insert_row(_RowItem([]), row, _ListRow(self.widget_factory()))
         else:
             self._insert_row(_RowItem(list(self._defaults)), row)
-
-    @staticmethod
-    def _get_widget_value(widget: QtWidgets.QWidget):
-        if isinstance(widget, RangeSlider):
-            return widget.values()
-        if isinstance(widget, MultiSelectComboBox):
-            return widget.selectedItems()
-        if isinstance(widget, QtWidgets.QComboBox):
-            return widget.currentText()
-        if isinstance(widget, QtWidgets.QCheckBox):
-            return widget.isChecked()
-        if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
-            return widget.value()
-        if hasattr(widget, "text"):
-            return widget.text()
-        if hasattr(widget, "value"):
-            return widget.value()
-        return str(widget)
-
-    @staticmethod
-    def _set_widget_value(widget: QtWidgets.QWidget, value) -> None:
-        if isinstance(widget, RangeSlider):
-            lower, upper = value
-            if not widget.minimum() <= lower <= upper <= widget.maximum():
-                raise ValueError(f"Invalid slider interval: {value!r}")
-            widget.setValues(lower, upper)
-        elif isinstance(widget, MultiSelectComboBox):
-            if isinstance(value, str) or not isinstance(value, Sequence):
-                raise TypeError("Expected a sequence of option labels")
-            if not set(value).issubset(widget.items()):
-                raise ValueError(f"Unknown option in {value!r}")
-            widget.setSelectedItems(value)
-        elif isinstance(widget, QtWidgets.QComboBox):
-            if isinstance(value, int):
-                if not -1 <= value < widget.count():
-                    raise ValueError(f"Unknown combo box index {value}")
-                widget.setCurrentIndex(value)
-            else:
-                index = widget.findText(str(value))
-                if index >= 0:
-                    widget.setCurrentIndex(index)
-                elif widget.isEditable():
-                    widget.setEditText(str(value))
-                elif not value:
-                    widget.setCurrentIndex(-1)
-                else:
-                    raise ValueError(f"Unknown combo box value {value!r}")
-        elif isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox, FloatSlider, StarRatingWidget)):
-            number = float(value)
-            if not math.isfinite(number) or not widget.minimum() <= number <= widget.maximum():
-                raise ValueError(f"Numeric value out of range: {value!r}")
-            if isinstance(widget, (QtWidgets.QSpinBox, StarRatingWidget)):
-                if not number.is_integer():
-                    raise ValueError(f"Expected an integer, got {value!r}")
-                widget.setValue(int(number))
-            else:
-                widget.setValue(number)
-        elif isinstance(widget, QtWidgets.QCheckBox):
-            widget.setChecked(bool(value))
-        elif hasattr(widget, "setText"):
-            widget.setText(str(value))
-        elif hasattr(widget, "setValue"):
-            widget.setValue(value)
 
     def _get_row_widgets(self, row_index: int) -> list[QtWidgets.QWidget]:
         item = self.item(row_index)
@@ -604,7 +538,7 @@ class DynamicRowListWidget(_RowListWidget):
             item.values = self._read(self._prototype)
         else:
             for widget, value in zip(row.editors, values):
-                self._set_widget_value(widget, value)
+                _write_value(widget, value)
 
     def from_list(self, data: list[list]) -> None:
         """Validate every row before replacing the current contents."""

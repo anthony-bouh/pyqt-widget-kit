@@ -75,9 +75,25 @@ class AutoWidthComboBox(QtWidgets.QComboBox):
        
         
 class SearchableComboBox(QtWidgets.QComboBox):
+    """Filter choices as you type. Optionally require a known selection.
 
-    def __init__(self, parent=None, max_visible_items: int = 10) -> None:
-        super(SearchableComboBox, self).__init__(parent)
+    With selection_only, unmatched edits revert when editing ends. An empty
+    edit selects empty_index (-1 clears the selection). selectionCommitted
+    carries the source row for user choices, never programmatic changes.
+    """
+
+    selectionCommitted = pyqtSignal(int)
+
+    def __init__(
+        self, parent: QtWidgets.QWidget | None = None, max_visible_items: int = 10, *,
+        selection_only: bool = False, empty_index: int = -1,
+    ) -> None:
+        super().__init__(parent)
+        if empty_index < -1:
+            raise ValueError("empty_index must be -1 or a non-negative row")
+        self._selection_only = selection_only
+        self._empty_index = empty_index
+        self._last_commit: int | None = None
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setEditable(True)
@@ -113,13 +129,90 @@ class SearchableComboBox(QtWidgets.QComboBox):
         
         line_edit = self.lineEdit()
         line_edit.setPlaceholderText("Type to filter...") # pyright: ignore[reportOptionalMemberAccess]
-        line_edit.textEdited.connect(self.pFilterModel.setFilterFixedString)  # pyright: ignore[reportOptionalMemberAccess]
+        line_edit.textEdited.connect(self._filter_choices)
+        self.currentIndexChanged.connect(self._reset_commit)
+        self.activated.connect(self._commit)
+        if selection_only:
+            line_edit.editingFinished.connect(self._finish_selection)
+            # While a completion popup is active, Qt can transfer focus
+            # directly to a sibling without sending the combo FocusOut.
+            QtWidgets.QApplication.instance().focusChanged.connect(self._focus_changed)
         self.setCompleter(completer)
         self.textActivated.connect(self.on_completer_activated)
         
         # Enable text elision in the line edit for long text
         if line_edit:
             line_edit.setCursorPosition(0)  # Show beginning of text when too long
+
+    def isSelectionOnly(self) -> bool:
+        return self._selection_only
+
+    def emptyIndex(self) -> int:
+        return self._empty_index
+
+    def _reset_commit(self) -> None:
+        self._last_commit = None
+
+    def _filter_choices(self, text: str) -> None:
+        self._reset_commit()
+        if self._selection_only and not text:
+            # Empty input must not activate the first suggestion on Return.
+            self.pFilterModel.setFilterRegularExpression("(?!)")
+        else:
+            self.pFilterModel.setFilterFixedString(text)
+
+    def _commit(self, index: int) -> None:
+        # An exact match can be activated by both QComboBox and QCompleter
+        # on the very same Return key. Start fresh on a new edit or row.
+        if index != self._last_commit:
+            self._last_commit = index
+            self.selectionCommitted.emit(index)
+
+    def _completion_popup(self) -> QtWidgets.QAbstractItemView | None:
+        completer = self.completer()
+        return completer.popup() if completer is not None else None
+
+    def _focus_changed(
+        self, previous: QtWidgets.QWidget | None, current: QtWidgets.QWidget | None,
+    ) -> None:
+        if previous is not self:
+            return
+        popup = self._completion_popup()
+        if popup is not None and popup.isVisible() and current is not popup:
+            popup.hide()
+            self._finish_selection()
+
+    def _matching_index(self, text: str) -> int:
+        text = text.strip()
+        if not text:
+            return self._empty_index if self._empty_index < self.count() else -1
+        match = self.findText(text, Qt.MatchFlag.MatchFixedString)
+        return match if match != -1 else self.currentIndex()
+
+    def _finish_selection(self) -> None:
+        editor = self.lineEdit()
+        if editor is None:
+            return
+        index = self.currentIndex()
+        if editor.text() == self.itemText(index):
+            return
+        # Return can finish the edit before the popup activates its row.
+        popup = self._completion_popup()
+        if self.hasFocus() and popup is not None and popup.isVisible():
+            return
+
+        # Highlighting a suggestion previews its label via setText(), which
+        # clears isModified(). Leaving that preview is not an acceptance.
+        target = self._matching_index(editor.text()) if editor.isModified() else index
+        self.setCurrentIndex(target)
+        if target != index:
+            self._commit(target)
+
+    def focusOutEvent(self, event: QtGui.QFocusEvent) -> None:
+        if self._selection_only and event.reason() != Qt.FocusReason.PopupFocusReason:
+            # Resolve programmatic edits before Qt interprets them as user selections.
+            self._finish_selection()
+        super().focusOutEvent(event)
 
     def addItem(self, text: str, userData=None) -> None:
         """Override addItem to add tooltip for long items."""
@@ -142,11 +235,13 @@ class SearchableComboBox(QtWidgets.QComboBox):
         # on model change, update the models of the filter and completer as well
         super(SearchableComboBox, self).setModel(model)
         self.pFilterModel.setSourceModel(model)
-        self.completer().setModel(self.pFilterModel) # type: ignore[reportOptionalMemberAccess]
+        if self.completer() is not None:
+            self.completer().setModel(self.pFilterModel)
 
     def setModelColumn(self, column) -> None:
         # on model column change, update the model column of the filter and completer as well
-        self.completer().setCompletionColumn(column) # type: ignore[reportOptionalMemberAccess]
+        if self.completer() is not None:
+            self.completer().setCompletionColumn(column)
         self.pFilterModel.setFilterKeyColumn(column)
         super(SearchableComboBox, self).setModelColumn(column)
     
@@ -159,6 +254,9 @@ class SearchableComboBox(QtWidgets.QComboBox):
     
     def setCurrentText(self, text: str) -> None:
         """Override to scroll to beginning when setting text."""
+        if self._selection_only:
+            self.setCurrentIndex(self._matching_index(text))
+            return
         super().setCurrentText(text)
         line_edit = self.lineEdit()
         if line_edit:

@@ -6,7 +6,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from .resources import _source_icon, _tinted_pixmap
-from .theme import ICON_INSET, INLINE_SPACING, _icon_size, _metrics
+from .theme import ICON_INSET, INLINE_SPACING, _icon_size, design_metrics
 
 
 class StarRatingWidget(QtWidgets.QSlider):
@@ -38,9 +38,9 @@ class StarRatingWidget(QtWidgets.QSlider):
         self.update()
 
     def sizeHint(self) -> QtCore.QSize:
-        metrics = _metrics()
+        metrics = design_metrics()
         slot = max(_icon_size(self) + INLINE_SPACING, self.fontMetrics().height()) + 2 * ICON_INSET
-        return QtCore.QSize(slot * self.maximum(), max(slot, metrics.height) if metrics else slot)
+        return QtCore.QSize(slot * self.maximum(), max(slot, metrics.height_for(self)) if metrics else slot)
 
     def minimumSizeHint(self) -> QtCore.QSize:
         return self.sizeHint()

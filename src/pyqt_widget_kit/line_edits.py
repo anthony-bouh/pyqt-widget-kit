@@ -9,7 +9,8 @@ from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 from . import _validation
 from ._input_frame import InputFrame
 from ._validation import Condition, _REGEX_ERRORS
-from .buttons import IconButton
+from .buttons import ClearButton, IconButton
+
 
 class RegexLineEdit(InputFrame):
     """
@@ -20,6 +21,8 @@ class RegexLineEdit(InputFrame):
     - Case-sensitivity toggle button (`Aa`) that drives the compiled pattern flags.
     - Multi-regex toggle to allow `;`-separated patterns.
     - Live validation with border feedback and `validityChanged` signal.
+    - Optional inline Clear action. It moves to More options in narrow fields.
+    - Connect filterChanged() to refresh results once after each validated edit.
     - Helper APIs: `setTextWithoutValidation`, `setExample`, `compiledRegex`, `isValid`.
     
     Example of use:
@@ -32,6 +35,7 @@ class RegexLineEdit(InputFrame):
         
     """
 
+    filterChanged = pyqtSignal()
     validityChanged = pyqtSignal(bool)
     textChanged = pyqtSignal(str)
     regexEnabledChanged = pyqtSignal(bool)
@@ -42,6 +46,8 @@ class RegexLineEdit(InputFrame):
         self,
         parent: QtWidgets.QWidget | None = None,
         multi_regex_enabled: bool = False,
+        *,
+        clear_button: bool = False,
     ) -> None:
         
         super().__init__(parent)
@@ -71,13 +77,17 @@ class RegexLineEdit(InputFrame):
         self._button_regex.setChecked(True)
         self._button_regex.toggled.connect(self._toggle_regex_mode)
         self._add_action(self._button_regex)
+        self._clear_button: ClearButton | None = None
         self._configure_actions(multi_regex_enabled)
+        self.setClearButtonEnabled(clear_button)
 
         self._update_status('Enter a Python regular expression (optional).', True)
 
     def _handle_text_change(self, text: str) -> None:
+        self._sync_clear_button()
         self._validate_regex(text)
         self.textChanged.emit(text)
+        self.filterChanged.emit()
 
     def _compile(self, text: str) -> re.Pattern | None:
         return _validation.compile_pattern(
@@ -113,12 +123,14 @@ class RegexLineEdit(InputFrame):
             self._update_status('Regex disabled; using plain text search.', True)
         self.regexEnabledChanged.emit(enabled)
         self.textChanged.emit(self.text())
+        self.filterChanged.emit()
 
     def _toggle_case_mode(self, enabled: bool) -> None:
         self._case_sensitive = enabled
         self._button_case.setToolTip('Match case enabled.' if enabled else 'Match case disabled.')
         self._validate_regex(self.text())
         self.caseSensitivityChanged.emit(enabled)
+        self.filterChanged.emit()
 
     def _multi_tooltip(self) -> str:
         return 'Multiple regex enabled (use ";" to separate).' if self._multi_regex_enabled else 'Multiple regex disabled.'
@@ -128,6 +140,7 @@ class RegexLineEdit(InputFrame):
         self._button_multi_regex.setToolTip(self._multi_tooltip())
         self._validate_regex(self.text())
         self.multiRegexEnabledChanged.emit(enabled)
+        self.filterChanged.emit()
 
     def eventFilter(self, obj, event) -> bool:
         if obj is self._line_edit and event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
@@ -145,6 +158,7 @@ class RegexLineEdit(InputFrame):
         """Set text without emitting validation or change signals."""
         with QSignalBlocker(self), QSignalBlocker(self._line_edit):
             self._line_edit.setText(text)
+            self._sync_clear_button()
             self._update_status(self._example if not text.strip() else "", True)
 
     def text(self) -> str:
@@ -162,12 +176,42 @@ class RegexLineEdit(InputFrame):
     def isCaseSensitive(self) -> bool:
         return self._case_sensitive
 
+    def clearButton(self) -> ClearButton | None:
+        """Return the optional action, which is hidden when empty or in overflow."""
+        return self._clear_button
+
+    def isClearButtonEnabled(self) -> bool:
+        return self._clear_button is not None
+
+    def setClearButtonEnabled(self, enabled: bool) -> None:
+        if enabled == self.isClearButtonEnabled():
+            return
+        if enabled:
+            self._clear_button = ClearButton(tooltip="Clear search (Esc)")
+            self._clear_button.hide()
+            self._clear_button.clicked.connect(self._clear_search)
+            self._add_action(self._clear_button)
+        else:
+            self._clear_button.deleteLater()
+            self._clear_button = None
+        self._configure_actions(self._button_multi_regex in self._secondary)
+
+    def _clear_search(self) -> None:
+        self._line_edit.setFocus()
+        self._line_edit.clear()
+
+    def _sync_clear_button(self) -> None:
+        if self._clear_button and (self._clear_button in self._secondary) != bool(self.text()):
+            self._configure_actions(self._button_multi_regex in self._secondary)
+
     def _configure_actions(self, multiple: bool) -> None:
         actions = {self._button_case: "Match case"}
         if multiple:
             actions[self._button_multi_regex] = "Multiple patterns"
         else:
             self._button_multi_regex.hide()
+        if self._clear_button and self.text():
+            actions[self._clear_button] = "Clear search"
         self._set_secondary_actions(actions)
 
     def setMultiRegexEnabled(self, enabled: bool) -> None:
@@ -201,8 +245,11 @@ class RegexLineEdit(InputFrame):
         Force an invalid state regardless of regex correctness, useful for external checks.
         Clearing it re-evaluates the current text to restore regular validation.
         """
+        before = self._current_valid
         self._forced_error = (reason or "Invalid input.") if invalid else ""
         self._validate_regex(self.text())
+        if before != self._current_valid:
+            self.filterChanged.emit()
 
     def compiledRegex(self) -> re.Pattern | None:
         """Return the same combined pattern used by live validation."""

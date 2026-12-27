@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v4.0.0`.
+This example uses `v4.1.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v4.0.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v4.1.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -66,6 +66,61 @@ selector.show()
 app.exec()
 ```
 
+## Consistent forms
+
+Run `python -m pyqt_widget_kit.gallery` and open **Design guide**. Change
+**Density** to compare the measured heights of Qt and kit controls.
+
+![The design guide with 22 px fields and five action variants](docs/themes/design-dense.png)
+
+Use the same theme for standard Qt editors and kit widgets. The following
+example keeps the Save and Cancel buttons equally wide as their labels change.
+
+```python
+from PyQt6 import QtWidgets
+import pyqt_widget_kit as kit
+
+app = QtWidgets.QApplication([])
+app.setStyle("Fusion")
+kit.apply_theme(app, "system", density="dense")
+
+window = QtWidgets.QWidget()
+layout = kit.VBoxLayout(window, sections=True)
+layout.addWidget(kit.Label("Export settings", variant="title"))
+form = kit.FormLayout()
+form.addRow("File name", QtWidgets.QLineEdit())
+form.addRow("Copies", QtWidgets.QSpinBox())
+form.addRow("Directory", kit.DirectoryLineEdit(editable=True))
+layout.addLayout(form)
+
+actions = kit.HBoxLayout()
+actions.addStretch()
+cancel = kit.Button("Cancel")
+save = kit.ConfirmButton("Save", variant="primary")
+kit.equalize_widths(cancel, save)
+actions.addWidget(cancel)
+actions.addWidget(save)
+layout.addLayout(actions)
+window.show()
+app.exec()
+```
+
+- `Button` accepts the ordinary `QPushButton` constructor arguments. Use
+  `variant="primary"` for the main action, `"danger"` for destructive actions,
+  `"flat"` for borderless controls or `"subtle"` for secondary actions.
+  The default is `"default"`. The same variants work on icon and action buttons.
+- `equalize_widths(*buttons)` follows the widest label and icon, with a 104 px
+  floor in the three sized profiles. Pass `minimum_width=0` for content sizing
+  or a custom minimum. Icon-only buttons remain square.
+- `Label` supports `title`, `section`, `caption`, `error` and `default`. Heading
+  fonts scale with their parent. Error text uses the theme's error color.
+- `VBoxLayout`, `HBoxLayout` and `FormLayout` follow live density changes.
+  Only outer layouts add margins. Use `sections=True` between groups.
+  Explicit Qt spacing and margins take precedence.
+- `design_metrics()` returns the active, immutable `DesignMetrics` or `None`
+  for native or host sizing. Look up a profile with `design_metrics("dense")`.
+  For custom controls, use `metrics.height_for(widget)` to allow for larger fonts.
+
 ## Action buttons
 
 Use `AddButton`, `RemoveButton`, `DeleteButton`, `DuplicateButton`,
@@ -93,19 +148,25 @@ button only emits the usual Qt signals.
 
 Buttons start square with an SVG, a tooltip and an accessible name.
 Pass `text=` or call `setText()` to show a label. Clearing the label restores
-the square shape. Use `button_size` for the icon-only edge length, `icon_size`
+the square shape. Automatic squares follow the themed row height. For a fixed
+edge length, pass `button_size=22`. Use `button_size=None` for layout sizing, `icon_size`
 for the artwork size, and `icon` for a custom path or `QIcon`. For example,
 `BrowseButton(icon="svg/folder.svg", tooltip="Choose a directory")` uses the
 closed folder icon.
 
 ### On/off toggle
 
-![Off and on switches](docs/themes/on-off.png)
+![Switches off and on at heights from 16 to 32 px](docs/themes/on-off.png)
 
-`OnOffButton()` starts off with a gray track and an **O**. When you turn it
-on, the white thumb slides across, the track takes the theme accent color,
-and an **I** appears. Use `checked=True` to start on and `text` for a
-clickable label beside the track.
+`OnOffButton()` starts off with a gray track. Turning it on slides the
+white thumb across and fills the track with the theme accent color.
+Use `checked=True` to start on and `text` for a clickable label.
+
+In the gallery, open **Menus & buttons** and choose a **Toggle height**.
+The labeled switch above the samples previews your choice. Select the
+Python snippet beside the heading to copy it. **Auto** uses a 16 px track
+in Native mode and matches a standard push button in Dense, Compact and
+Comfortable modes.
 
 ```python
 from pyqt_widget_kit import OnOffButton
@@ -121,9 +182,92 @@ pressing Space flips the switch. The `switch(bool)` signal mirrors `toggled(bool
 for consistency with `UpDownButton` and `RightLeftButton`. Connect to one of
 these signals to handle each change once.
 
-The track matches the height of a standard push button in each spacing mode
-and mirrors in right-to-left layouts. Use `button_size` to override the track
-height. Pass a custom `icon` if you prefer a checkable icon button.
+Use `OnOffButton(button_size=22)` for a 22 px track or call
+`setSwitchHeight(22)` on an existing switch. Pass `None` to restore automatic
+sizing. The track mirrors in right-to-left layouts. Pass a custom `icon`
+if you prefer a checkable icon button.
+
+## Integrating a settings window
+
+Run `python examples/settings_integration.py` from an editable checkout.
+[The example](examples/settings_integration.py) opens two independent forms
+with a shared theme. Save and Cancel work in memory. Filter the sample files
+and watch the search count as you accept an issuer or edit the query.
+
+### Host validation and form values
+
+Use this pattern when a path may point at a disconnected network share.
+Create the controls after the application and keep them in your form.
+
+```python
+from pyqt_widget_kit import DirectoryLineEdit, FileLineEdit, OnOffButton, value_adapter
+
+archive = FileLineEdit(
+    mode="save", validation="external", confirm_overwrite=False, max_history=10,
+)
+cache = DirectoryLineEdit(editable=True)
+ocr = OnOffButton()
+archive.browseButton().setAccessibleName("Choose database")
+archive.clearButton().setAccessibleName("Clear database path")
+cache.lineEdit().setAccessibleName("Thumbnail cache")
+
+fields = {"database": value_adapter(archive), "ocr": value_adapter(ocr)}
+saved = {"database": "archive.sqlite3", "ocr": True}
+draft = {}
+for key, field in fields.items():
+    field.changed.connect(lambda value, key=key: draft.update({key: value}))
+    field.write(saved[key], notify=False)
+assert not draft
+```
+
+- With `validation="external"`, the picker never probes the entered path.
+  An explicit Browse opens a dialog. On Save, check the value in your app
+  and call `archive.setForcedInvalid(True, message)` on failure. A new path
+  clears that error. Use `setForcedInvalid(False)` to clear it yourself.
+  Here `isValid()` means the host has reported no error. It does not imply
+  the file exists. Both pickers expose `browse()` and their inline controls.
+- `confirm_overwrite=False` is useful when selecting an existing database
+  to open. It suppresses the save dialog's overwrite question. The picker
+  never writes a file. The default still asks for confirmation.
+- Positive `max_history` enables per-field completion. Enter or
+  `record_history()` remembers a path. Use `history()` and `set_history(paths)`
+  to persist recent entries yourself. By default file validation is automatic,
+  directories are read-only and history is off.
+- `value_adapter(widget)` returns the same widget-owned adapter for each role.
+  Read with `read()` and listen to `changed(value)`. A silent write suppresses
+  only that adapter's notifications. Native signals, validation and dependent
+  UI updates still run. The adapter follows the lifetime of the widget.
+  Supported fields include text and path inputs, checkable buttons, spin boxes,
+  sliders, ratings, combo boxes, pills and multi-selects. Combo boxes return
+  text by default. In `role="data"`, writes look up item data, including
+  `None` and `0`. Unknown IDs raise `ValueError`.
+
+### One search per edit or selection
+
+```python
+from pyqt_widget_kit import RegexLineEdit, SearchableComboBox, value_adapter
+
+query = RegexLineEdit(clear_button=True)
+query.setRegexEnabled(False)
+query.filterChanged.connect(lambda: print(query.isValid(), query.compiledRegex()))
+
+issuer = SearchableComboBox(selection_only=True, empty_index=0)
+issuer.addItem("All issuers", None)
+issuer.addItem("Cabinet Lenoir", 42)
+issuer.selectionCommitted.connect(lambda index: print(issuer.itemData(index)))
+value_adapter(issuer, role="data").write(42, notify=False)
+```
+
+Use `filterChanged()` in place of connecting the same callback to several
+text, mode and validity signals. It runs after validation. The optional Clear
+button shares the inline layout and moves into overflow on narrow fields.
+In selection-only mode, typing narrows suggestions. A confirmed choice emits
+`selectionCommitted(index)`. Unmatched edits revert, and clearing selects
+`empty_index` (default `-1`). Loading choices in code never commits a search.
+
+These options replace custom validation overrides, child-button lookups,
+external clear buttons and focus-loss handlers in applications using 4.0.
+The existing individual signals and free-text combo behavior remain available.
 
 ## Inputs and editable lists
 
@@ -146,7 +290,7 @@ channels.setSelectedItems(["Temperature"])
 channels.selectionChanged.connect(print)
 ```
 
-- `FileLineEdit` accepts typed paths and single local file drops. An empty
+- By default, `FileLineEdit` accepts typed paths and single local file drops. An empty
   field is valid. Open mode checks for an existing file. Save mode checks
   the parent directory and never writes a file. The save dialog appends
   a missing extension when exactly one is allowed. Check `text()` and
@@ -299,6 +443,13 @@ For example, `IconButton("svg/folder.svg", "Browse")` uses the bundled folder
 icon. Missing interface icons display `svg/dummy.svg`. See [icons.md](icons.md)
 for the list and chart icons and how to add artwork.
 
+For a toolbar, use `IconButton(my_svg, "Expand", symbolic=True, variant="flat")`.
+The icon follows the widget palette and display scale, including disabled
+and checked states. Call `button.setIconSource(other_svg)` to swap artwork
+without managing a paint event or reapplying a stylesheet. The tint choice
+persists across swaps. Pass `symbolic=False` to show the original colors.
+Custom files and `QIcon` objects keep their colors by default.
+
 ## Themes and stylesheets
 
 **Existing applications** can construct kit widgets directly. They inherit the
@@ -345,19 +496,49 @@ scheme at startup and while running, with light as the fallback for an
 unknown scheme. Choosing light or dark or calling `restore_theme(app)`
 stops tracking system changes.
 
-| Density | Sizing | Reference |
-| --- | --- | --- |
-| `comfortable` (default) | 32 px minimum input height and 8 px kit spacing | [Light](docs/themes/comparison-light.png) |
-| `compact` | 26 px minimum input height and 5 px kit spacing | [Dark](docs/themes/comparison-dark.png) |
-| `native` | Qt's normal sizing for standard widgets, with theme colors and kit styling | [Native spacing](docs/themes/comparison-native.png) |
+Sizes are in logical pixels. Qt handles display scaling. The row heights
+below are minimums for single-line controls. They grow with larger fonts.
+Changing colors alone leaves the geometry intact.
+
+| Density | Row | Icon / inline icon | Layout gap | Outer margin | Section gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `dense` | 22 | 16 / 12 | 6 | 10 | 14 |
+| `compact` | 26 | 16 / 14 | 8 | 12 | 16 |
+| `comfortable` (default) | 32 | 18 / 16 | 10 | 16 | 20 |
+| `native` | Qt | Qt | Qt | Qt | Qt |
+
+The layout gap applies to the kit's layout classes. Composite controls
+use a smaller internal gap. Native mode retains the host style's geometry
+for standard widgets, a 22 px kit icon button and a 16 px switch track.
+Compare the [light](docs/themes/comparison-light.png),
+[dark](docs/themes/comparison-dark.png) and
+[native](docs/themes/comparison-native.png) references.
+
+On Windows the OS style can paint pale menus and headers over a dark
+application palette. If you want all Qt controls to follow the kit theme,
+choose Fusion once at startup, before the first theme call.
+
+```python
+app.setStyle("Fusion")
+apply_theme(app, "system", density="native")
+```
+
+The host chooses the base style and whether to use OS dialogs. When the
+application stops using the theme, `restore_theme(app)` disconnects system
+tracking and restores the original palette and stylesheet. The host's
+choice of base style stays in place.
 
 ### Stylesheet order and overrides
 
-Comfortable and compact themes load `controls.qss`, `buttons.qss`,
+Dense, compact and comfortable themes load `controls.qss`, `buttons.qss`,
 `containers.qss`, `views.qss`, `menus.qss`, `scrollbars.qss`, then `widgets.qss`.
-Native density loads only `widgets.qss`. In every density, `extra_qss` comes
-last. Use targeted selectors with sufficient specificity for app-specific
-overrides. Omitted options keep their previous values across theme changes.
+Native density keeps Qt sizes and loads `widgets.qss` and a tooltip color
+rule. With Fusion, pills, panels, item views and multiline editors use the
+same neutral border color as an unfocused line edit.
+
+In every density, `extra_qss` comes last. Use targeted selectors with
+sufficient specificity for app-specific overrides. Omitted options keep their
+previous values across theme changes.
 Pass `extra_qss=""` to clear overrides or `None` for either color to reset it.
 
 Use `available_stylesheets()` to list bundled files. For a custom combination,
@@ -372,7 +553,8 @@ sidebar. The other tabs show [standard controls](docs/themes/controls-light.png)
 and [views and menus](docs/themes/views-dark.png). To regenerate the
 reference images from an editable checkout, run `python tests/render_gallery.py`
 with Segoe UI installed. It uses Qt Fusion, 9 pt at 96 DPI, and offscreen rendering.
-The [native](docs/themes/inputs-native.png), [compact](docs/themes/inputs-compact.png)
+The [native](docs/themes/inputs-native.png), [dense](docs/themes/inputs-dense.png),
+[compact](docs/themes/inputs-compact.png)
 and [comfortable](docs/themes/inputs-comfortable.png) input references cover
 a narrow invalid regex, dark file icons, a long selection and mirrored pills.
 

@@ -7,6 +7,51 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-27
+
+### Added
+
+- The new `dense` density aligns Qt and kit controls at a 22 px minimum.
+  Use `design_metrics()` for shared dimensions and `VBoxLayout`, `HBoxLayout`
+  or `FormLayout` for spacing that follows the active profile.
+- `Button`, `Label` and `equalize_widths()` provide consistent action variants,
+  text roles and button groups. Open **Design guide** in the gallery to
+  compare them and see measured control heights.
+- The gallery previews toggle heights from 16 to 32 px. Use
+  `OnOffButton.setSwitchHeight()` to resize an existing switch.
+- File and directory pickers expose their editor, inline actions, host errors
+  and optional completion history. Files accept external validation and an
+  overwrite confirmation option. Directory paths can be editable.
+- `RegexLineEdit` offers an inline Clear action and a single `filterChanged`
+  signal. `SearchableComboBox` adds selection-only editing and
+  `selectionCommitted` for user choices.
+- `value_adapter` reads, writes and observes form values, including combo
+  item data, with optional silent writes.
+- `IconButton` supports symbolic custom artwork, flat controls and
+  `setIconSource()`. See `examples/settings_integration.py` for a working form.
+
+### Changed
+
+- In Dense mode, file pickers and filters use 12 px icons in 18 px buttons.
+  The hover outline leaves 2 px of space around each icon.
+- Automatic square icon buttons now follow the row height in the sized
+  profiles. Pass `button_size=22` for a fixed edge. Native defaults and explicit
+  dimensions are unchanged.
+- Text buttons, spin boxes and tool buttons share a row height with single-line
+  editors. Larger fonts expand the row.
+- On/off switches show their state through the thumb position and track
+  color. The I/O marks have been removed. Native mode now defaults to a
+  16 px track.
+- The source archive includes the changelog, runnable examples and test
+  setup so the test suite can run from the unpacked release.
+
+### Fixed
+
+- In Native mode with Fusion, pills, panels, lists and multiline editors
+  now match the border color of standard Qt inputs in both light and dark themes.
+- Themed tooltips now follow palette changes on Windows even when Qt uses
+  a separate system tooltip palette.
+
 ## [4.0.0] - 2026-12-27
 
 ### Breaking changes
@@ -174,7 +219,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.1.0
 [4.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.0.0
 [3.0.5]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v3.0.5
 [3.0.4]: https://github.com/anthony-bouh/pyqt-widget-kit/commit/56856a1

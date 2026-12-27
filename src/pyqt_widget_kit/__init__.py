@@ -3,12 +3,14 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from .button_groups import equalize_widths
 from .buttons import (
-    AddButton, BrowseButton, ClearButton, ConfirmButton, DeleteButton, DuplicateButton,
+    AddButton, BrowseButton, Button, ClearButton, ConfirmButton, DeleteButton, DuplicateButton,
     IconButton, IconMenuButton, OnOffButton, RemoveButton, RightLeftButton, UpDownButton,
 )
 from .combo_boxes import AutoWidthComboBox, HistoryComboBox, SearchableComboBox
 from .file_inputs import DirectoryLineEdit, FileLineEdit
+from .layouts import FormLayout, HBoxLayout, Label, VBoxLayout
 from .line_edits import Condition, RegexLineEdit, StringFilterLineEdit
 from .list_widgets import DynamicRowListWidget, EditableStringListWidget
 from .multi_select import MultiSelectComboBox
@@ -16,7 +18,8 @@ from .pill_selector import FlowLayout, PillButton, PillSelector
 from .rating import StarRatingWidget
 from .resources import available_stylesheets, load_stylesheet, load_stylesheets, resource_path, stylesheet_path
 from .sliders import FloatSlider, HorizontalSlider, RangeSlider
-from .theme import apply_theme, restore_theme
+from .values import ValueAdapter, value_adapter
+from .theme import DesignMetrics, apply_theme, design_metrics, restore_theme
 
 if TYPE_CHECKING:
     from .figure_controls import FigureSettingsPanel
@@ -51,10 +54,12 @@ __all__ = [
     "AutoWidthComboBox",
     "BaseFigureWidget",
     "BrowseButton",
+    "Button",
     "ClearButton",
     "Condition",
     "ConfirmButton",
     "DeleteButton",
+    "DesignMetrics",
     "DirectoryLineEdit",
     "DuplicateButton",
     "DynamicRowListWidget",
@@ -64,10 +69,13 @@ __all__ = [
     "FileLineEdit",
     "FloatSlider",
     "FlowLayout",
+    "FormLayout",
+    "HBoxLayout",
     "HistoryComboBox",
     "HorizontalSlider",
     "IconButton",
     "IconMenuButton",
+    "Label",
     "MultiSelectComboBox",
     "OnOffButton",
     "PillButton",
@@ -82,11 +90,16 @@ __all__ = [
     "StarRatingWidget",
     "StringFilterLineEdit",
     "UpDownButton",
+    "VBoxLayout",
+    "ValueAdapter",
     "apply_theme",
     "available_stylesheets",
+    "design_metrics",
+    "equalize_widths",
     "load_stylesheet",
     "load_stylesheets",
     "resource_path",
     "restore_theme",
     "stylesheet_path",
+    "value_adapter",
 ]

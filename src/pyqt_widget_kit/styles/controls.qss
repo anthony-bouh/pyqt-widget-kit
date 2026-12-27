@@ -47,7 +47,12 @@ QAbstractSpinBox::up-arrow {
     width: 13px;
     height: 13px;
 }
-QAbstractSpinBox { padding-right: $arrow; }
+/* Offset the extra spin frame measured from the host style. */
+QAbstractSpinBox {
+    padding-right: $arrow;
+    padding-top: $spin_top;
+    padding-bottom: $spin_bottom;
+}
 QAbstractSpinBox[buttonSymbols="2"] { padding-right: $pad; }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
     width: $arrow;

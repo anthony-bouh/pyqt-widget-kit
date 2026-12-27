@@ -1,3 +1,42 @@
+/* These rules only change emphasis. Button geometry belongs to the density. */
+Button[variant="primary"]:enabled, IconButton[variant="primary"]:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+    border-color: palette(highlight);
+}
+Button[variant="primary"]:hover, Button[variant="primary"]:focus,
+IconButton[variant="primary"]:hover, IconButton[variant="primary"]:focus {
+    border-color: palette(button-text);
+}
+Button[variant="primary"]:pressed, IconButton[variant="primary"]:pressed {
+    background: palette(button);
+    color: palette(button-text);
+}
+Button[variant="danger"]:enabled:!pressed:!checked, IconButton[variant="danger"]:enabled:!pressed:!checked {
+    color: $error;
+}
+Button[variant="danger"]:hover, Button[variant="danger"]:focus,
+IconButton[variant="danger"]:hover, IconButton[variant="danger"]:focus {
+    border-color: $error;
+}
+Button[variant="subtle"]:enabled:!pressed:!checked, IconButton[variant="subtle"]:enabled:!pressed:!checked {
+    background: palette(alternate-base);
+}
+Button[variant="subtle"]:!hover:!focus, IconButton[variant="subtle"]:!hover:!focus {
+    border-color: transparent;
+}
+Button[variant="flat"]:!pressed:!checked {
+    background: transparent;
+    border-color: transparent;
+}
+Button[variant="flat"]:enabled:hover:!pressed:!checked, Button[variant="flat"]:enabled:focus:!pressed:!checked {
+    background: palette(alternate-base);
+}
+
+Label[variant="caption"] { color: palette(placeholder-text); }
+Label[variant="error"] { color: $error; }
+Label:disabled { color: $muted; }
+
 BaseFigureWidget QWidget[pyqtWidgetKitRole="base-figure-plot"] {
     border: none;
     background: transparent;
@@ -36,6 +75,7 @@ InputFrame IconButton, _ListRow IconButton, BaseFigureWidget QWidget#BaseFigureW
 }
 
 InputFrame IconButton:checked, BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton:checked {
+    background: transparent;
     border-color: palette(highlight);
 }
 

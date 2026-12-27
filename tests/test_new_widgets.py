@@ -312,7 +312,21 @@ def test_gallery_pages_and_theme_switch(qapp):
     try:
         gallery.show()
         qapp.processEvents()
-        switch = gallery.findChild(OnOffButton)
+        switch = gallery.findChild(OnOffButton, "actionToggle")
+        code = gallery.findChild(QtWidgets.QLabel, "toggleCode")
+        automatic = switch.sizeHint()
+        assert gallery.toggle_sizes.checkedId() == 0
+        for height in range(16, 33, 2):
+            sample = gallery.toggle_sizes.button(height)
+            sample.click()
+            assert gallery.toggle_sizes.checkedButton() is sample
+            assert sample.sizeHint().height() == height
+            assert switch.sizeHint().width() - sample.sizeHint().width() == (
+                automatic.width() - gallery.toggle_sizes.button(0).sizeHint().width()
+            )
+            assert code.text() == f"OnOffButton(button_size={height})"
+        gallery.toggle_sizes.button(0).click()
+        assert switch.sizeHint() == automatic and code.text() == "OnOffButton()"
         action = gallery.findChild(DeleteButton)
         assert switch.isChecked() and action.isEnabled()
         switch.click()
@@ -345,6 +359,7 @@ def test_gallery_pages_and_theme_switch(qapp):
         gallery.density.setCurrentText("Native")
         qapp.processEvents()
         assert gallery.density.currentText() == "Native"
+        assert gallery.toggle_sizes.button(0).sizeHint() == QtCore.QSize(36, 16)
         assert gallery.status.palette().windowText().color() == qapp.palette().windowText().color()
         assert gallery.channels.button.sizeHint().height() == gallery.density.sizeHint().height()
         assert FileLineEdit().sizeHint().height() == QtWidgets.QLineEdit().sizeHint().height()

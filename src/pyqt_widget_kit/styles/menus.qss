@@ -25,8 +25,8 @@ QMenu::item:disabled, QMenuBar::item:disabled { color: $muted; }
 QMenu::separator { height: 1px; margin: $small; background: palette(mid); }
 QToolBar::separator { width: 1px; height: 1px; margin: $small; background: palette(mid); }
 QToolTip {
-    color: palette(tool-tip-text);
-    background: palette(tool-tip-base);
+    color: palette(text);
+    background: palette(base);
     border: $border solid palette(mid);
     padding: $small;
 }

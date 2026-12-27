@@ -10,16 +10,18 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from . import (
-    AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, ClearButton, ConfirmButton,
+    AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, Button, ClearButton, ConfirmButton,
     DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
     EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
-    HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, MultiSelectComboBox,
+    HBoxLayout, HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, Label, MultiSelectComboBox,
     OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit, RemoveButton, RightLeftButton,
     ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, UpDownButton, apply_theme,
-    load_stylesheets, restore_theme,
+    VBoxLayout, equalize_widths, load_stylesheets, restore_theme, value_adapter,
 )
 from ._comparison import ComparisonTabs
 
+
+_SWITCH_HEIGHTS = range(16, 33, 2)
 
 _GALLERY_STYLE = """
 QFrame#sidebar, QFrame#card, QFrame#activity { background: palette(base); }
@@ -40,7 +42,8 @@ IconButton#nav {
 }
 IconButton#nav:hover { background: palette(button); }
 IconButton#nav:checked {
-    background: palette(alternate-base); border-left: 3px solid palette(highlight); padding-left: 8px;
+    background: palette(alternate-base); color: palette(button-text);
+    border-left: 3px solid palette(highlight); padding-left: 8px;
 }
 IconButton#nav:focus { border-color: palette(highlight); }
 QScrollArea#page { background: transparent; border: none; }
@@ -79,6 +82,20 @@ def _field(layout: QtWidgets.QVBoxLayout, name: str, widget: QtWidgets.QWidget) 
     row.addWidget(label, 0, Qt.AlignmentFlag.AlignVCenter)
     row.addWidget(widget, 1)
     layout.addLayout(row)
+
+
+class _HeightLabel(Label):
+    """Report the measured height, including changes to the host font or theme."""
+
+    def __init__(self, field: QtWidgets.QWidget):
+        super().__init__(variant="caption")
+        self.setToolTip(type(field).__name__)
+        field.installEventFilter(self)
+
+    def eventFilter(self, field, event):
+        if event.type() == QtCore.QEvent.Type.Resize:
+            self.setText(f"{event.size().height()} px")
+        return False
 
 
 class _SignalPreview(QtWidgets.QWidget):
@@ -182,10 +199,15 @@ class WidgetGallery(QtWidgets.QWidget):
             ("Qt comparison", "grip-lines-vertical", self._comparison),
             ("Line chart", "analytics", self._line_chart),
             ("Scatter plot", "square-crosshair", self._scatter_plot),
+            ("Design guide", "letter-case", self._design_guide),
         )):
             if index in (0, 5):
                 nav.addSpacing(18)
                 nav.addWidget(_label("CONTROLS" if index == 0 else "CHARTS", "section"))
+            elif build == self._design_guide:
+                nav.addStretch(1)
+                nav.addSpacing(16)
+                nav.addWidget(_label("APPEARANCE", "section"))
             button = IconButton(f"svg/{icon}.svg", button_size=None, icon_size=15)
             button.setText(name.replace("&", "&&"))
             button.setObjectName("nav")
@@ -207,12 +229,9 @@ class WidgetGallery(QtWidgets.QWidget):
             area.setWidget(body)
             self.pages.addWidget(area)
 
-        nav.addStretch(1)
-        nav.addSpacing(16)
-        nav.addWidget(_label("APPEARANCE", "section"))
         self.integration = _combo(["Application theme", "Kit only", "Host defaults"])
         self.theme = _combo(["Light", "Dark", "System"])
-        self.density = _combo(["Comfortable", "Compact", "Native"])
+        self.density = _combo(["Comfortable", "Compact", "Native", "Dense"])
         self.accent = _combo(["Teal", "Blue", "Plum"])
         for name, field in (("Styling", self.integration), ("Theme", self.theme),
                             ("Density", self.density), ("Accent", self.accent)):
@@ -258,6 +277,116 @@ class WidgetGallery(QtWidgets.QWidget):
             value = ", ".join(str(item) for item in values)
             self.status.setText(f"{name}   ·   {value or 'Empty'}")
         signal.connect(update)
+
+    def _design_guide(self, page: QtWidgets.QVBoxLayout) -> None:
+        layout = _card(page, "Control heights")
+        layout.addWidget(Label("Change Density to compare actual heights in logical pixels.", variant="caption"))
+        grid = QtWidgets.QGridLayout()
+        layout.addLayout(grid)
+        name = QtWidgets.QLineEdit("Morning run")
+        source = SearchableComboBox()
+        source.addItems(["Temperature", "Pressure", "Humidity"])
+        count = QtWidgets.QSpinBox()
+        count.setRange(1, 1000)
+        count.setValue(100)
+        interval = QtWidgets.QDoubleSpinBox()
+        interval.setSuffix(" ms")
+        interval.setRange(0.01, 1000)
+        interval.setValue(2.5)
+        trigger = _combo(["Manual", "Timed", "Continuous"])
+        pattern = RegexLineEdit(clear_button=True)
+        pattern.setText("^sensor")
+        fields = (
+            ("Run name", name), ("Pattern", pattern), ("Trigger", trigger),
+            ("Channel", source), ("Samples", count), ("Interval", interval),
+        )
+        for i, (caption, field) in enumerate(fields):
+            row, side = divmod(i, 2)
+            column = side * 3
+            label = Label(caption)
+            label.setBuddy(field)
+            field.setAccessibleName(caption)
+            grid.addWidget(label, row, column)
+            grid.addWidget(field, row, column + 1)
+            grid.addWidget(_HeightLabel(field), row, column + 2)
+            grid.setColumnStretch(column + 1, 1)
+        error = Label("Enter a valid regular expression before saving.", variant="error")
+        layout.addWidget(error)
+
+        layout = _card(page, "Button variants")
+        actions = HBoxLayout()
+        layout.addLayout(actions)
+        variants = (
+            ("Save", "primary"), ("Cancel", "default"), ("Clear", "danger"),
+            ("Reset", "subtle"), ("Hide preview", "flat"),
+        )
+        buttons = []
+        for text, variant in variants:
+            button = Button(text, variant=variant)
+            buttons.append(button)
+            align = Qt.AlignmentFlag.AlignHCenter
+            column = VBoxLayout()
+            column.addWidget(Label(variant.title(), variant="caption"), 0, align)
+            column.addWidget(button, 0, align)
+            actions.addLayout(column)
+        equalize_widths(*buttons)
+        save, cancel, clear, reset, preview = buttons
+        preview.setCheckable(True)
+        preview_card = _card(page, "Typography")
+        heading = Label(variant="title")
+        heading.setTextFormat(Qt.TextFormat.PlainText)
+        heading.setWordWrap(True)
+        channel = Label(variant="section")
+        channel.setTextFormat(Qt.TextFormat.PlainText)
+        details = Label()
+        typography = VBoxLayout()
+        preview_card.addLayout(typography)
+        typography.addWidget(heading)
+        typography.addWidget(channel)
+        typography.addWidget(details)
+        typography.addWidget(Label("Changes are saved in memory for this session.", variant="caption"))
+        preview.toggled.connect(preview_card.parentWidget().setHidden)
+        preview.toggled.connect(lambda hidden: preview.setText("Show preview" if hidden else "Hide preview"))
+
+        adapters = [value_adapter(field) for _, field in fields]
+
+        def snapshot():
+            return [field.read() for field in adapters], pattern.isRegexEnabled(), pattern.isCaseSensitive()
+
+        defaults = saved = snapshot()
+
+        def refresh():
+            heading.setText(name.text() or "Untitled run")
+            channel.setText(source.currentText())
+            unit = "sample" if count.value() == 1 else "samples"
+            details.setText(f"{trigger.currentText()} trigger, {count.text()} {unit} every {interval.text()}")
+            save.setEnabled(pattern.isValid())
+            error.setVisible(not pattern.isValid())
+
+        def restore(state, message):
+            values, regex, match_case = state
+            pattern.setRegexEnabled(regex)
+            pattern.setCaseSensitivity(match_case)
+            for field, value in zip(adapters, values):
+                field.write(value, notify=False)
+            refresh()
+            self.status.setText(message)
+
+        def commit():
+            nonlocal saved
+            saved = snapshot()
+            self.status.setText("Saved the sample settings in memory.")
+
+        for field in adapters:
+            field.changed.connect(refresh)
+        pattern.validityChanged.connect(refresh)
+        save.clicked.connect(commit)
+        cancel.clicked.connect(lambda: restore(saved, "Restored the saved settings."))
+        cleared = (["", "", "Manual", "", 1, 0.01], True, True)
+        clear.clicked.connect(lambda: restore(cleared, "Cleared the sample settings."))
+        reset.clicked.connect(lambda: restore(defaults, "Restored the example defaults."))
+        refresh()
+        page.addStretch()
 
     def _values(self, page) -> None:
         layout = _card(page, "Numeric sliders")
@@ -372,6 +501,7 @@ class WidgetGallery(QtWidgets.QWidget):
                 (b.toolTip() or b.text()) + ("   ·   Selected" if checked else "")
             ))
         enabled = OnOffButton(text="Enable action buttons", checked=True)
+        enabled.setObjectName("actionToggle")
         enabled.toggled.connect(action_card.setEnabled)
         enabled.toggled.connect(
             lambda on: self.status.setText("Action buttons enabled" if on else "Action buttons disabled")
@@ -379,6 +509,35 @@ class WidgetGallery(QtWidgets.QWidget):
         row.addWidget(enabled)
         row.addStretch()
         layout.addLayout(row)
+
+        heading = QtWidgets.QHBoxLayout()
+        heading.addWidget(_label("Toggle height", "cardTitle"))
+        heading.addStretch()
+        code = _label("OnOffButton()", "toggleCode")
+        code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        heading.addWidget(code)
+        layout.addLayout(heading)
+
+        sizes = QtWidgets.QGridLayout()
+        sizes.setVerticalSpacing(4)
+        self.toggle_sizes = QtWidgets.QButtonGroup(self)
+        for column, height in enumerate((None, *_SWITCH_HEIGHTS)):
+            caption = f"{height} px" if height else "Auto"
+            sample = OnOffButton(button_size=height, checked=height is None)
+            sample.setAccessibleName(f"Toggle height {caption}")
+            sample.setToolTip(f"Preview a {caption} switch" if height else "Use the default height for this spacing mode")
+            self.toggle_sizes.addButton(sample, height or 0)
+            sizes.setColumnStretch(column, 1)
+            sizes.addWidget(sample, 0, column, Qt.AlignmentFlag.AlignCenter)
+            sizes.addWidget(_label(caption, "size"), 1, column, Qt.AlignmentFlag.AlignCenter)
+        layout.addLayout(sizes)
+
+        def preview_height(height: int) -> None:
+            enabled.setSwitchHeight(height or None)
+            code.setText(f"OnOffButton(button_size={height})" if height else "OnOffButton()")
+            self.status.setText(f"Toggle height   ·   {height} px" if height else "Toggle height   ·   Automatic")
+
+        self.toggle_sizes.idClicked.connect(preview_height)
 
     def _lists(self, page) -> None:
         strings = EditableStringListWidget()
