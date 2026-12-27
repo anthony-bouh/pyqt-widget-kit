@@ -194,9 +194,10 @@ def test_log_clicks_rectangle_and_toolbar_clear_through_viewport(figure, qapp):
     qapp.processEvents()
     clicked = QSignalSpy(figure.pointClicked)
     selected = QSignalSpy(figure.pointsSelected)
-    scene_point = figure.plot.getViewBox().mapViewToScene(QPointF(2, 2))
-    position = figure.plot.mapFromScene(scene_point)
     for _ in range(2):
+        # The first paint can resize the axes to fit the platform's tick labels.
+        scene_point = figure.plot.getViewBox().mapViewToScene(QPointF(2, 2))
+        position = figure.plot.mapFromScene(scene_point)
         QTest.mouseClick(figure.plot.viewport(), Qt.MouseButton.LeftButton, pos=position)
         qapp.processEvents()
     assert [event[0]["x"] for event in clicked] == [100, 100]
