@@ -28,7 +28,9 @@ def test_stylesheets_are_available() -> None:
     from pyqt_widget_kit import available_stylesheets, load_stylesheet, load_stylesheets, stylesheet_path
 
     stylesheets = available_stylesheets()
-    assert stylesheets == ["widgets.qss"]
+    assert stylesheets == [
+        "buttons.qss", "containers.qss", "controls.qss", "menus.qss", "scrollbars.qss", "views.qss", "widgets.qss",
+    ]
 
     widgets_stylesheet = Path(stylesheet_path("widgets.qss"))
     assert widgets_stylesheet.name == "widgets.qss"
@@ -39,4 +41,9 @@ def test_stylesheets_are_available() -> None:
     assert "PillButton:checked" in stylesheet
     assert 'pyqtWidgetKitRole="base-figure-plot"' in stylesheet
     assert "BaseFigureWidgetHoverToolbar" in load_stylesheet("widgets.qss")
-    assert load_stylesheets("widgets.qss") == stylesheet
+    assert load_stylesheets() == load_stylesheets("widgets.qss") == stylesheet
+    assert "QScrollBar" not in stylesheet
+    assert load_stylesheets("views.qss", "buttons.qss") == "\n\n".join(
+        load_stylesheet(name) for name in ("views.qss", "buttons.qss")
+    )
+    assert "$" not in load_stylesheets(*stylesheets)

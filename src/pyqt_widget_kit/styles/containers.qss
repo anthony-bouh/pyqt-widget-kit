@@ -1,0 +1,31 @@
+QGroupBox {
+    border: $border solid palette(mid);
+    border-radius: $radius;
+    margin-top: 0.8em;
+    padding: 0.6em $small $small;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: $gap;
+    padding: 0 $small;
+    color: palette(window-text);
+}
+.QFrame[frameShape="4"], .QFrame[frameShape="5"] { color: palette(mid); }
+QTabWidget::pane {
+    border: $border solid palette(mid);
+    border-radius: $radius;
+    background: palette(base);
+}
+QTabBar::tab {
+    background: palette(button);
+    border: $border solid transparent;
+    padding: $vertical $pad;
+    color: palette(button-text);
+    border-radius: $small;
+}
+QTabBar::tab:selected { background: palette(highlight); color: palette(highlighted-text); }
+QTabBar::tab:focus, QTabBar::tab:hover { border-color: palette(highlight); }
+QTabBar::tab:disabled { color: $muted; background: palette(alternate-base); }
+QSplitter::handle { background: palette(mid); }
+QSplitter::handle:hover { background: palette(highlight); }

@@ -4,31 +4,71 @@ from collections.abc import Iterable
 from typing import Any
 
 from PyQt6 import QtGui, QtWidgets
-from PyQt6.QtCore import QSettings, QSortFilterProxyModel, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSettings, QSize, QSortFilterProxyModel, Qt, pyqtSignal
 
 
 class AutoWidthComboBox(QtWidgets.QComboBox):
-    
+    """Track the widest label, measuring only new rows during insertion."""
+
     def __init__(self, *arg, **kwargs) -> None:
         super().__init__(*arg, **kwargs)
+        self._widest = 0
         self.setEditable(True)
         line_edit = self.lineEdit()
         if line_edit:
             line_edit.setPlaceholderText("Select an option...")
         self.currentIndexChanged.connect(self.on_selection_changed)
+        self._watch_model()
+
+    def _watch_model(self, *, disconnect: bool = False) -> None:
+        model = self.model()
+        for signal, slot in (
+            (model.rowsInserted, self._measure_inserted),
+            (model.rowsRemoved, self.adjustMinimumWidth),
+            (model.modelReset, self.adjustMinimumWidth),
+            (model.dataChanged, self._data_changed),
+        ):
+            if disconnect:
+                signal.disconnect(slot)
+            else:
+                signal.connect(slot)
+
+    def setModel(self, model) -> None:
+        self._watch_model(disconnect=True)
+        super().setModel(model)
+        self._watch_model()
+        self.adjustMinimumWidth()
+
+    def setModelColumn(self, column: int) -> None:
+        super().setModelColumn(column)
+        self.adjustMinimumWidth()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange) and hasattr(self, "_widest"):
+            self.adjustMinimumWidth()
 
     def addItems(self, items: Iterable[str]) -> None:
         super().addItems([str(item) for item in items])
-        self.adjustMinimumWidth()
 
     def addItem(self, item: str, userData: Any = None) -> None:
         super().addItem(str(item), userData)
-        self.adjustMinimumWidth()
+
+    def _data_changed(self, first, last, roles) -> None:
+        if not roles or Qt.ItemDataRole.DisplayRole in roles or Qt.ItemDataRole.EditRole in roles:
+            self.adjustMinimumWidth()
+
+    def _measure_inserted(self, parent, first: int, last: int) -> None:
+        if parent != self.rootModelIndex():
+            return
+        metrics = self.fontMetrics()
+        width = max((metrics.horizontalAdvance(self.itemText(i)) for i in range(first, last + 1)), default=0)
+        self._widest = max(self._widest, width)
+        self.setMinimumWidth(self._widest + 40)
 
     def adjustMinimumWidth(self) -> None:
-        font_metrics = self.fontMetrics()
-        max_width = max((font_metrics.horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
-        self.setMinimumWidth(max_width + 40)  # Add padding for dropdown arrow
+        self._widest = 0
+        self._measure_inserted(self.rootModelIndex(), 0, self.count() - 1)
 
     def on_selection_changed(self, index) -> None:
         pass
@@ -48,10 +88,10 @@ class SearchableComboBox(QtWidgets.QComboBox):
         # Set maximum visible items in dropdown
         self.setMaxVisibleItems(max_visible_items)
         
-        # Set size adjust policy to prevent expansion with long text
+        # Bound width for long matches without reserving more height than
+        # Qt's minimum text row when the system uses a small font.
         self.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        
-        # Set a reasonable minimum contents length
+        self.setIconSize(QSize(14, 14))
         self.setMinimumContentsLength(20)
 
         # add a filter model to filter matching items
@@ -64,13 +104,8 @@ class SearchableComboBox(QtWidgets.QComboBox):
         completer.setCompletionMode(QtWidgets.QCompleter.CompletionMode.UnfilteredPopupCompletion)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         
-        # Set max width for completer popup to prevent it from being too wide
-        completer.popup().setStyleSheet("""
-            QListView {
-                min-width: 200px;
-                max-width: 600px;
-            }
-        """)
+        # Preserve the host's popup style, including any inherited list rules.
+        completer.popup().setMaximumWidth(600)
 
         # connect signals
         if self.lineEdit() is None:

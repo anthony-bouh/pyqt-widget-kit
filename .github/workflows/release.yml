@@ -76,6 +76,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          awk -v version="[${RELEASE_TAG#v}]" '
+            /^## / { if (printing) exit; printing = ($2 == version); next }
+            printing
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" dist/* \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
             --title "$RELEASE_TAG" \
             --generate-notes

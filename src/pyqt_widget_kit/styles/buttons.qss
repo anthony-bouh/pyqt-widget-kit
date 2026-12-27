@@ -1,0 +1,56 @@
+.QPushButton, _ActionButton, QToolButton {
+    background: palette(button);
+    color: palette(button-text);
+    border: $border solid palette(mid);
+    border-radius: $radius;
+    padding: $vertical $pad;
+    min-height: $inner;
+}
+_ActionButton[text=""] { padding: 0; min-height: 0; }
+QToolButton { padding: $small; }
+.QPushButton:flat, _ActionButton:flat, QToolButton:auto-raise {
+    background: transparent;
+    border-color: transparent;
+}
+.QPushButton:hover, .QPushButton:focus, _ActionButton:hover, _ActionButton:focus,
+QToolButton:hover, QToolButton:focus {
+    border-color: palette(highlight);
+}
+.QPushButton:pressed, .QPushButton:checked, _ActionButton:pressed, _ActionButton:checked,
+QToolButton:pressed, QToolButton:checked {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+.QPushButton:disabled, _ActionButton:disabled, QToolButton:disabled {
+    background: palette(alternate-base);
+    color: $muted;
+    border-color: palette(mid);
+}
+QRadioButton, QCheckBox { spacing: $gap; color: palette(window-text); }
+QRadioButton:disabled, QCheckBox:disabled { color: $muted; }
+QRadioButton::indicator, QCheckBox::indicator, MultiSelectComboBox QFrame#choicePopup QListWidget::indicator {
+    width: $indicator;
+    height: $indicator;
+    border: $border solid $muted;
+    border-radius: $small;
+    background: palette(base);
+}
+QRadioButton::indicator { border-radius: $round; }
+QCheckBox::indicator:checked, MultiSelectComboBox QFrame#choicePopup QListWidget::indicator:checked {
+    background: $checked;
+    border-color: $checked;
+    image: url("$icons/check.svg");
+}
+QRadioButton::indicator:checked {
+    width: $handle;
+    height: $handle;
+    border: 2px solid palette(highlight);
+    background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5,
+        stop:0 palette(highlight), stop:0.60 palette(highlight), stop:0.65 palette(base), stop:1 palette(base));
+}
+QCheckBox::indicator:indeterminate { background: palette(mid); }
+QRadioButton::indicator:focus, QCheckBox::indicator:focus, QRadioButton::indicator:hover, QCheckBox::indicator:hover {
+    border-color: palette(highlight);
+}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: palette(mid); }
+QCheckBox::indicator:checked:disabled { background: $muted; }

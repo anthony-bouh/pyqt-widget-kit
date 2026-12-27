@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
+from string import Template
+
+from PyQt6 import QtGui
+from PyQt6.QtCore import QSize
+from PyQt6.QtGui import QIcon
 
 
 def resource_path(path: str | Path) -> str:
@@ -28,31 +34,76 @@ def resource_path(path: str | Path) -> str:
     return str(raw_path)
 
 
+@lru_cache(maxsize=128)
+def _bundled_icon(path: str) -> QIcon:
+    return QIcon(path)
+
+
+def _source_icon(name: str) -> QIcon:
+    """Share SVG engines for bundled assets. Local overrides can change on disk."""
+    path = resource_path(name)
+    if Path(path).is_relative_to(Path(__file__).parent / "svg"):
+        return QIcon(_bundled_icon(path))
+    return QIcon(path)
+
+
+def _tinted_pixmap(
+    source: QIcon, size: QSize, color: QtGui.QColor, mode: QIcon.Mode = QIcon.Mode.Normal,
+    state: QIcon.State = QIcon.State.Off, *, outline: bool = False,
+) -> QtGui.QPixmap:
+    """Tint an SVG at physical pixel size. An optional smaller mask cuts out its center."""
+    key = (f"pyqt_widget_kit/{source.cacheKey()}/{size.width()}x{size.height()}"
+           f"/{mode.value}/{state.value}/{color.rgba()}/{outline}")
+    cached = QtGui.QPixmapCache.find(key)
+    if cached is not None:
+        return cached
+
+    pixmap = source.pixmap(size, 1.0, QIcon.Mode.Normal, state)
+    if pixmap.isNull():
+        return pixmap
+
+    with QtGui.QPainter(pixmap) as mask:
+        mask.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_SourceIn)
+        mask.fillRect(pixmap.rect(), color)
+        if outline:
+            inset = max(1, round(size.width() * 0.15))
+            inner = pixmap.rect().adjusted(inset, inset, -inset, -inset)
+            if inner.isValid():
+                mask.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_DestinationOut)
+                mask.drawPixmap(inner, source.pixmap(inner.size(), 1.0, QIcon.Mode.Normal, state))
+    QtGui.QPixmapCache.insert(key, pixmap)
+    return pixmap
+
+
 def stylesheet_path(name: str = "widgets.qss") -> str:
     """Return the filesystem path for a bundled QSS stylesheet."""
 
     return resource_path(f"styles/{name}")
 
 
-def load_stylesheet(name: str = "widgets.qss") -> str:
-    """Read one bundled QSS stylesheet."""
-
+def _render_stylesheet(name: str, values: dict[str, str]) -> str:
     resource = files(__package__).joinpath("styles", name)
     if not resource.is_file():
         available = ", ".join(available_stylesheets()) or "none"
         raise FileNotFoundError(f"Unknown stylesheet {name!r}. Available stylesheets: {available}")
-    return resource.read_text(encoding="utf-8")
+    return Template(resource.read_text(encoding="utf-8")).substitute(values)
+
+
+def load_stylesheet(name: str = "widgets.qss") -> str:
+    """Render a bundled stylesheet, resolving metrics and SVG paths."""
+    return load_stylesheets(name)
 
 
 def load_stylesheets(*names: str) -> str:
     """Read and join multiple bundled QSS stylesheets.
 
-    When no names are provided, all bundled stylesheets are loaded in sorted
-    order. Pass explicit names when order matters.
+    With no names, only kit widgets are styled. Explicit names are applied
+    in the supplied order.
     """
+    from .theme import _style_values
 
-    selected_names = names or tuple(available_stylesheets())
-    return "\n\n".join(load_stylesheet(name) for name in selected_names)
+    values = _style_values()
+    return "\n\n".join(_render_stylesheet(name, values) for name in names or ("widgets.qss",))
 
 
 def available_stylesheets() -> list[str]:

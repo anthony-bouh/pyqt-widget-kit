@@ -18,7 +18,8 @@ import numpy as np
 from PyQt6 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
-from .buttons import IconButton
+from .buttons import AddButton, ClearButton, IconButton
+from .theme import TOOLBAR_BUTTON_SIZE, TOOLBAR_GAP, TOOLBAR_MARGIN
 
 
 class HDF5DatasetLike(Protocol):
@@ -57,6 +58,7 @@ class FigureSettings(TypedDict, total=False):
     grid_alpha: float
     log_x: bool
     log_y: bool
+    crosshair: bool
 
 
 _ALLOWED_MODES: tuple[FigureMode, ...] = ("lines", "markers", "lines+markers")
@@ -138,6 +140,51 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
         }
 
 
+class _VerticalRegion(pg.LinearRegionItem):
+    """Keep region limits in data units while pyqtgraph changes axis scale."""
+
+    def __init__(self, values, bounds, **kwargs):
+        self._data_bounds = bounds
+        self._log_x = False
+        self._linear_region = values
+        self._log_region = None
+        self._hidden_for_log = False
+        super().__init__(values=values, bounds=bounds, **kwargs)
+
+    def setLogMode(self, x: bool, y: bool) -> None:
+        # PlotItem calls this on insertion and whenever its axis controls change.
+        if self._log_x == x:
+            return
+        self._log_x = x
+        if x:
+            self._linear_region = self.getRegion()
+            left, right = self._linear_region
+            if right <= 0:
+                self._hidden_for_log = self.isVisible()
+                self.hide()
+                self._log_region = None
+                return
+            bounds = tuple(float(np.log10(v)) if v is not None and v > 0 else None
+                           for v in self._data_bounds)
+            # A region spanning zero extends beyond the left of the log axis.
+            limits = np.log10([max(left, np.finfo(float).tiny), right])
+        else:
+            limits = self._linear_region
+            if self._log_region is not None and self.getRegion() != self._log_region:
+                limits = np.power(10.0, self.getRegion())
+            bounds = self._data_bounds
+            if self._hidden_for_log:
+                self.show()
+                self._hidden_for_log = False
+        with QtCore.QSignalBlocker(self):
+            self.setBounds(bounds)
+            self.setRegion(limits)
+        if x:
+            self._log_region = self.getRegion()
+        self.sigRegionChanged.emit(self)
+        self.sigRegionChangeFinished.emit(self)
+
+
 class BaseFigureWidget(QtWidgets.QWidget):
     """
     Common parent for pyqtgraph-driven widgets.
@@ -160,10 +207,9 @@ class BaseFigureWidget(QtWidgets.QWidget):
         "#bcbd22",
         "#17becf",
     ]
-    _PLOT_FONT_FAMILY = "Segoe UI"
-    _PLOT_TITLE_SIZE = "10pt"
 
     cursorPositionChanged = QtCore.pyqtSignal(float, float)
+    settingsChanged = QtCore.pyqtSignal(dict)
 
     def __init__(self, parent: Optional[QtWidgets.QWidget] = None, *, plot: Optional[pg.PlotWidget] = None, with_legend: bool = True) -> None:
         super().__init__(parent)
@@ -173,8 +219,9 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
         self.color_palette = list(self.DEFAULT_PALETTE)
         self._curves: List[pg.PlotDataItem] = []
+        self._updating_settings = False
 
-        self._grid_alpha = 0.13
+        self._grid_alpha = 0.085
         self._mode: FigureMode = "lines"
         self._line_width = 1
         self._marker_size = 6
@@ -223,6 +270,21 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self._install_hover_toolbar_filter(self)
         self._install_hover_toolbar_filter(self.plot)
         self._position_hover_toolbar()
+        self._last_settings = self.current_settings()
+
+    def _notify_settings(self) -> None:
+        if self._updating_settings or not hasattr(self, "_last_settings"):
+            return
+        settings = self.current_settings()
+        if settings != self._last_settings:
+            self._last_settings = settings.copy()
+            self.settingsChanged.emit(settings)
+
+    def _refresh_curves(self) -> None:
+        if not self._updating_settings:
+            for curve in self._curves:
+                self._style_curve(curve)
+            self._notify_settings()
 
     # region Properties
     @property
@@ -232,6 +294,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @mode.setter
     def mode(self, value: object) -> None:
         self._mode = self._coerce_mode(value)
+        self._refresh_curves()
 
     @property
     def line_width(self) -> int:
@@ -240,6 +303,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @line_width.setter
     def line_width(self, value: object) -> None:
         self._line_width = self._coerce_positive_int(value, "line_width")
+        self._refresh_curves()
 
     @property
     def marker_size(self) -> int:
@@ -248,6 +312,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @marker_size.setter
     def marker_size(self, value: object) -> None:
         self._marker_size = self._coerce_positive_int(value, "marker_size")
+        self._refresh_curves()
 
     @property
     def show_legend(self) -> bool:
@@ -261,6 +326,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
         if self.legend is not None:
             self.legend.setVisible(self._show_legend)
         self._sync_hover_toolbar_buttons()
+        self._notify_settings()
 
     @property
     def plot_title(self) -> str:
@@ -272,6 +338,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @plot_title.setter
     def plot_title(self, value: str) -> None:
         self.plot.getPlotItem().setTitle(value)
+        self._notify_settings()
 
     @property
     def x_axis_title(self) -> str:
@@ -283,6 +350,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @x_axis_title.setter
     def x_axis_title(self, value: str) -> None:
         self.plot.getPlotItem().getAxis("bottom").setLabel(value)
+        self._notify_settings()
 
     @property
     def y_axis_title(self) -> str:
@@ -294,6 +362,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     @y_axis_title.setter
     def y_axis_title(self, value: str) -> None:
         self.plot.getPlotItem().getAxis("left").setLabel(value)
+        self._notify_settings()
 
     @property
     def show_grid_x(self) -> bool:
@@ -301,9 +370,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     @show_grid_x.setter
     def show_grid_x(self, value: object) -> None:
-        self._show_grid_x = self._coerce_bool(value, "show_grid_x")
-        self._apply_grid()
-        self._sync_hover_toolbar_buttons()
+        self.set_grid(x=value)
 
     @property
     def show_grid_y(self) -> bool:
@@ -311,9 +378,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     @show_grid_y.setter
     def show_grid_y(self, value: object) -> None:
-        self._show_grid_y = self._coerce_bool(value, "show_grid_y")
-        self._apply_grid()
-        self._sync_hover_toolbar_buttons()
+        self.set_grid(y=value)
 
     @property
     def grid_alpha(self) -> float:
@@ -321,8 +386,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     @grid_alpha.setter
     def grid_alpha(self, value: object) -> None:
-        self._grid_alpha = self._coerce_unit_float(value, "grid_alpha")
-        self._apply_grid()
+        self.set_grid(alpha=value)
 
     @property
     def log_x(self) -> bool:
@@ -364,7 +428,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     def changeEvent(self, event: QtCore.QEvent) -> None:
         super().changeEvent(event)
-        if event.type() == QtCore.QEvent.Type.PaletteChange and hasattr(self, "legend"):
+        if event.type() in (QtCore.QEvent.Type.PaletteChange, QtCore.QEvent.Type.FontChange) and hasattr(self, "hover_toolbar"):
             self._style_plot()
 
     def _setup_hover_toolbar(self) -> None:
@@ -377,31 +441,28 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self.hover_toolbar.setAutoFillBackground(True)
 
         layout = QtWidgets.QHBoxLayout(self.hover_toolbar)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(3)
+        layout.setContentsMargins(*(TOOLBAR_MARGIN,) * 4)
+        layout.setSpacing(TOOLBAR_GAP)
+
+        def tool(tooltip: str, icon: str | None = None, kind: type[IconButton] = IconButton) -> IconButton:
+            return kind(icon=icon, tooltip=tooltip, parent=self.hover_toolbar, button_size=TOOLBAR_BUTTON_SIZE)
 
         actions = [
-            ("auto_range", "Auto range", "svg/fit-page.svg", self._toolbar_auto_range, False),
-            ("plot_options", "Plot options", "svg/settings.svg", self._toolbar_show_plot_options, False),
-            ("legend", "Toggle legend", "svg/text.svg", self._toolbar_toggle_legend, True),
-            ("grid_x", "Toggle grid X", "svg/grip-lines-vertical.svg", self._toolbar_toggle_grid_x, True),
-            ("grid_y", "Toggle grid Y", "svg/grip-lines-horizontal.svg", self._toolbar_toggle_grid_y, True),
-            ("crosshair", "Toggle crosshair", "svg/square-crosshair.svg", self._toolbar_toggle_crosshair, True),
-            ("export_png", "Export PNG", "svg/page-image.svg", self._toolbar_export_png, False),
-            ("add_region", "Add region", "svg/square-dashed-circle-plus.svg", self._toolbar_add_region, False),
-            ("clear_regions", "Clear regions", "svg/square-dashed-circle-minus.svg", self.clear_regions, False),
-            ("clear_curves", "Clear curves", "svg/cross-small.svg", self.clear_trace, False),
+            ("auto_range", tool("Auto range", "svg/fit-page.svg"), self._toolbar_auto_range, False),
+            ("plot_options", tool("Plot options", "svg/settings.svg"), self._toolbar_show_plot_options, False),
+            ("legend", tool("Toggle legend", "svg/text.svg"), self._toolbar_toggle_legend, True),
+            ("grid_x", tool("Toggle grid X", "svg/grip-lines-vertical.svg"), self._toolbar_toggle_grid_x, True),
+            ("grid_y", tool("Toggle grid Y", "svg/grip-lines-horizontal.svg"), self._toolbar_toggle_grid_y, True),
+            ("crosshair", tool("Toggle crosshair", "svg/square-crosshair.svg"), self._toolbar_toggle_crosshair, True),
+            ("export_png", tool("Export PNG", "svg/page-image.svg"), self._toolbar_export_png, False),
+            ("add_region", tool("Add region", "svg/square-dashed-circle-plus.svg", AddButton),
+             self._toolbar_add_region, False),
+            ("clear_regions", tool("Clear regions", "svg/square-dashed-circle-minus.svg", ClearButton),
+             self.clear_regions, False),
+            ("clear_curves", tool("Clear curves", kind=ClearButton), self.clear_trace, False),
         ]
-        for key, tooltip, icon, callback, checkable in actions:
-            button = IconButton(
-                icon,
-                tooltip,
-                self.hover_toolbar,
-                button_size=24,
-                icon_size=14,
-            )
+        for key, button, callback, checkable in actions:
             button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
-            button.setAccessibleName(tooltip)
             button.setCheckable(checkable)
             button.clicked.connect(lambda _checked=False, cb=callback: cb())
             if key == "clear_curves":
@@ -414,7 +475,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._install_hover_toolbar_filter(button)
 
         self.toolbar_buttons["legend"].setEnabled(self.legend is not None)
-        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar, button_size=24)
+        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar, button_size=TOOLBAR_BUTTON_SIZE)
         self._overflow_button.setAccessibleName("More plot actions")
         self._overflow_button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         self._overflow_menu = QtWidgets.QMenu(self._overflow_button)
@@ -468,7 +529,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def _position_hover_toolbar(self) -> None:
         if not hasattr(self, "_overflow_button"):
             return
-        margin = 8
+        margin = 2 * TOOLBAR_MARGIN
 
         # Default fallback: widget bottom-right
         chart_right = self.width()
@@ -549,10 +610,10 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
         minimum, maximum = x_range
         span = maximum - minimum
-        self.add_vertical_region(
-            minimum + 0.4 * span,
-            minimum + 0.6 * span,
-        )
+        limits = (minimum + 0.4 * span, minimum + 0.6 * span)
+        if self.log_x:
+            limits = np.power(10.0, limits)
+        self.add_vertical_region(*limits)
 
     def _toolbar_export_png(self) -> None:
         file_path, _selected_filter = QtWidgets.QFileDialog.getSaveFileName(
@@ -572,10 +633,11 @@ class BaseFigureWidget(QtWidgets.QWidget):
         """Apply the pyqtgraph-specific styling that QSS cannot reach."""
         text_color = self.palette().color(QtGui.QPalette.ColorRole.WindowText)
         base_color = self.palette().color(QtGui.QPalette.ColorRole.Base)
+        font = self.font()
         title_style = {
             "color": text_color.name(),
-            "size": self._PLOT_TITLE_SIZE,
-            "family": self._PLOT_FONT_FAMILY,
+            "size": f"{font.pointSizeF() + 1:g}pt" if font.pointSizeF() > 0 else f"{font.pixelSize() + 1}px",
+            "family": font.family(),
         }
         plot_item = self.plot.getPlotItem()
         if hasattr(plot_item, "titleLabel"):
@@ -587,25 +649,47 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
         border_pen = pg.mkPen(text_color, width=1)
         label_pen = pg.mkPen(text_color)
-        tick_font = QtGui.QFont(self._PLOT_FONT_FAMILY)
         for axis_name in ("left", "bottom", "top", "right"):
             axis = self.plot.getAxis(axis_name)
             if not axis:
                 continue
             axis.setPen(border_pen)
             axis.setTextPen(label_pen if axis_name in ("left", "bottom") else pg.mkPen(None))
-            axis.setTickFont(tick_font)
+            axis.setTickFont(font)
             if axis_name in ("top", "right"):
                 axis.setStyle(showValues=False, tickLength=5)
             else:
                 axis.setStyle(showValues=True)
 
         if self.legend:
-            self.legend.setLabelTextColor(self.palette().color(QtGui.QPalette.ColorRole.Text))
+            label_color = self.palette().color(QtGui.QPalette.ColorRole.Text)
+            self.legend.setLabelTextColor(label_color)
+            # pyqtgraph stores the color without regenerating existing labels' HTML.
+            for _, label in self.legend.items:
+                label.setText(label.text, color=label_color)
             legend_background = QtGui.QColor(base_color)
             legend_background.setAlpha(230)
             self.legend.setPen(border_pen)
             self.legend.setBrush(pg.mkBrush(legend_background))
+        self._style_crosshair()
+        for item in self.plot.getPlotItem().items:
+            if isinstance(item, _VerticalRegion):
+                self._style_region(item)
+
+    def _style_crosshair(self) -> None:
+        if self._crosshair_label is None:
+            return
+        stroke = self.palette().windowText().color()
+        stroke.setAlpha(180)
+        pen = pg.mkPen(stroke, width=1, style=QtCore.Qt.PenStyle.DashLine)
+        self._crosshair_vline.setPen(pen)
+        self._crosshair_hline.setPen(pen)
+        label = self._crosshair_label
+        label.setColor(self.palette().text().color())
+        label.setFont(self.font())
+        label.fill = self.palette().base()
+        label.border = pg.mkPen(self.palette().mid().color())
+        label.update()
 
     def set_legend_visibility(self, show: bool) -> None:
         """Convenience wrapper to toggle legend visibility."""
@@ -621,6 +705,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._grid_alpha = self._coerce_unit_float(alpha, "grid_alpha")
         self._apply_grid()
         self._sync_hover_toolbar_buttons()
+        self._notify_settings()
 
     def set_axis_visibility(
         self,
@@ -698,6 +783,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
         for curve in self._curves:
             ordered = self._curve_style(curve).get("ordered_x", False)
             curve.setClipToView(ordered and not self.log_x)
+        self._notify_settings()
 
     def enable_crosshair(self, enabled: bool = True, *, show_label: bool = True) -> None:
         """Show a mouse-following crosshair and emit cursorPositionChanged."""
@@ -720,6 +806,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._crosshair_enabled = False
             self._set_crosshair_items_visible(False)
         self._sync_hover_toolbar_buttons()
+        self._notify_settings()
 
     def disable_crosshair(self) -> None:
         """Hide and disconnect the crosshair."""
@@ -730,6 +817,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self.plot.setTitle(title)
         self.plot.setLabel("bottom", x)
         self.plot.setLabel("left", y)
+        self._notify_settings()
 
     def clear_titles(self) -> None:
         """Clear plot and axis titles."""
@@ -777,6 +865,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             "grid_alpha": self.grid_alpha,
             "log_x": self.log_x,
             "log_y": self.log_y,
+            "crosshair": self.crosshair_enabled,
         }
 
     def apply_settings(self, settings: Mapping[str, object]) -> None:
@@ -786,6 +875,20 @@ class BaseFigureWidget(QtWidgets.QWidget):
         """
         if not isinstance(settings, Mapping):
             raise TypeError("settings must be a mapping")
+
+        self._updating_settings = True
+        try:
+            self._apply_settings(settings)
+        finally:
+            self._updating_settings = False
+            if any(key in settings for key in ("mode", "line_width", "marker_size")):
+                self._refresh_curves()
+            else:
+                self._notify_settings()
+
+    def _apply_settings(self, settings: Mapping[str, object]) -> None:
+        if "crosshair" in settings:
+            self.enable_crosshair(self._coerce_bool(settings["crosshair"], "crosshair"))
 
         if "mode" in settings:
             self.mode = settings["mode"]
@@ -837,9 +940,6 @@ class BaseFigureWidget(QtWidgets.QWidget):
                     else self.log_y
                 ),
             )
-
-        for curve in self._curves:
-            self._style_curve(curve)
 
     def add_dataset(
         self,
@@ -933,6 +1033,16 @@ class BaseFigureWidget(QtWidgets.QWidget):
         item.setVisible(bool(visible))
         return item
 
+    def _rename_curve(self, item: pg.PlotDataItem, name: str) -> None:
+        old_name = item.name()
+        item.opts["name"] = name
+        if self.legend is not None and old_name:
+            try:
+                self.legend.removeItem(old_name)
+                self.legend.addItem(item, name)
+            except Exception:
+                pass
+
     def update_curve(
         self,
         curve: CurveReference,
@@ -972,14 +1082,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._set_curve_data(item, x_arr, item.yData)
 
         if name is not None:
-            old_name = item.name()
-            item.opts["name"] = name
-            if self.legend is not None and old_name:
-                try:
-                    self.legend.removeItem(old_name)
-                    self.legend.addItem(item, name)
-                except Exception:
-                    pass
+            self._rename_curve(item, name)
 
         style = self._curve_style(item)
         if color is not _UNSET:
@@ -1018,25 +1121,32 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self.plot.removeItem(region)
 
     def add_vertical_region(self, start: float, end: float, *, brush: Optional[QtGui.QBrush] = None, bounds: Optional[Tuple[Optional[float], Optional[float]]] = None) -> pg.LinearRegionItem:
-        """Add a vertical LinearRegionItem with optional bounds."""
-        min_x, max_x = (None, None) if bounds is None else bounds
-
-        if min_x is None or max_x is None:
-            data_range = self.x_values_range()
-            if data_range is not None:
-                min_x, max_x = data_range
-
-        region = pg.LinearRegionItem(
+        """Add a region in data units. The returned item's getRegion() uses view units."""
+        defaults = self.x_values_range() or (None, None)
+        limits = tuple(v if v is not None else default
+                       for v, default in zip(bounds or (None, None), defaults))
+        region = _VerticalRegion(
             values=(start, end),
             orientation="vertical",
             movable=True,
-            bounds=(min_x, max_x) if (min_x is not None and max_x is not None) else None,
-            brush=brush or QtGui.QBrush(QtGui.QColor(200, 200, 255, 50)),
-            pen=pg.mkPen((100, 100, 200), width=2),
+            bounds=limits,
+            brush=brush,
         )
-        self.plot.addItem(region)
+        region.use_palette_brush = brush is None
+        self._style_region(region)
+        self.plot.addItem(region, ignoreBounds=True)
         region.setZValue(10)
         return region
+
+    def _style_region(self, region: _VerticalRegion) -> None:
+        accent = self.palette().highlight().color()
+        for line in region.lines:
+            line.setPen(pg.mkPen(accent, width=2))
+        if region.use_palette_brush:
+            accent.setAlpha(45)
+            region.setBrush(pg.mkBrush(accent))
+            accent.setAlpha(75)
+            region.setHoverBrush(pg.mkBrush(accent))
 
     def x_range(self) -> Optional[Tuple[float, float]]:
         """Return current x-axis range (min, max) or None if unavailable."""
@@ -1321,14 +1431,10 @@ class BaseFigureWidget(QtWidgets.QWidget):
         if self._crosshair_vline is not None and self._crosshair_hline is not None:
             return
 
-        pen = pg.mkPen(QtGui.QColor(80, 80, 80, 180), width=1, style=QtCore.Qt.PenStyle.DashLine)
-        self._crosshair_vline = pg.InfiniteLine(angle=90, movable=False, pen=pen)
-        self._crosshair_hline = pg.InfiniteLine(angle=0, movable=False, pen=pen)
-        self._crosshair_label = pg.TextItem(
-            anchor=(1, 1),
-            fill=pg.mkBrush(255, 255, 255, 220),
-            border=pg.mkPen(QtGui.QColor(80, 80, 80, 180)),
-        )
+        self._crosshair_vline = pg.InfiniteLine(angle=90, movable=False)
+        self._crosshair_hline = pg.InfiniteLine(angle=0, movable=False)
+        self._crosshair_label = pg.TextItem(anchor=(1, 1))
+        self._style_crosshair()
 
         plot_item = self.plot.getPlotItem()
         plot_item.addItem(self._crosshair_vline, ignoreBounds=True)

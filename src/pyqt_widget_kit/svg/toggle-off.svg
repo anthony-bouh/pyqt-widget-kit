@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>Off</title>
+  <rect x="1.25" y="5.25" width="21.5" height="13.5" rx="6.75" fill="none" stroke="#000" stroke-width="2.5"/>
+  <circle cx="8" cy="12" r="3.5"/>
+</svg>

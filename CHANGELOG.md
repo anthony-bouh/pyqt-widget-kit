@@ -7,16 +7,61 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-27
+
+### Breaking changes
+
+- The package now ships SVGs in place of the old `ico/` directory. Update
+  direct resource paths such as `resource_path("ico/folder.png")` to
+  `resource_path("svg/folder.svg")`. Built-in widgets already use the new paths.
+- An invalid `StringFilterLineEdit` now matches no records. Clear or disable
+  the filter to match all records.
+- Pressing Enter in `SearchableComboBox` selects a suggestion. Use
+  `HistoryComboBox` for free-text submissions.
+
+### Added
+
+- Added `StarRatingWidget` with five stars by default, a configurable maximum,
+  hover previews and keyboard controls.
+- Added `OnOffButton` with a sliding white thumb, O/I indicators, an optional
+  label and Qt checked-state signals.
+- Added `AddButton`, `RemoveButton`, `DeleteButton`, `DuplicateButton`,
+  `ClearButton`, `BrowseButton` and `ConfirmButton`. The gallery shows each
+  action with and without a text label.
+- Added `FileLineEdit`, `FloatSlider`, `RangeSlider`, `MultiSelectComboBox`
+  and `FigureSettingsPanel`. Editable rows can restore the new input values.
+- Added an interactive gallery with live controls and charts. Run
+  `python -m pyqt_widget_kit.gallery` to explore all seven pages, including
+  side-by-side comparisons with standard Qt widgets.
+- Added light, dark and automatic system themes. Choose comfortable, compact
+  or native spacing. Use `extra_qss` for persistent overrides and `restore_theme`
+  to return to the original palette and stylesheet.
+- Added timed scatter updates via `queue_points` and `flush_points` with an
+  optional `max_points` limit per series.
+- Both editable lists support Alt+Up and Alt+Down, undo and redo for moves
+  and removals, and an Add row action when empty.
+
 ### Changed
 
+- Reorderable lists use a neutral minus for removing a row. The red trash
+  icon indicates deletion.
+- Multi-select fields reuse existing pills and collapse long selections to
+  two rows. Pass `max_pill_rows=None` to keep all selections visible.
+- Inactive string rows are painted by the delegate. Uniform dynamic lists
+  can opt into deferred editors with `lazy=True`.
+- File fields reuse SVGs and defer checks while typing. The file icons have
+  higher contrast on dark backgrounds.
+- Grid settings stay together when the chart panel wraps.
+- The default stylesheet loader styles only kit widgets. Themed applications
+  can opt into six more sheets for standard controls, views and menus.
+- File and filter inputs share Qt's editor geometry. Multi-select fields use
+  a native combo box with the searchable popup.
+- Combo boxes measure only newly inserted labels. Bulk pill changes avoid
+  a full selection scan for each toggle. Plot imports are deferred until needed.
 - Widget buttons now use palette-aware SVGs. The package includes icons for
   row duplication, drag handles, chart grids, the crosshair and chart regions.
-- Removed the bundled `ico` directory. Applications referencing its files
-  directly need to update their resource paths.
-- Invalid filters match no records. Empty and disabled filters match all records.
-- Search suggestions activate once. Enter no longer adds free text to the
-  searchable combo box. The history combo box uses Up for older entries and
-  Down to return to the draft.
+- Search suggestions activate once. The history combo box uses Up for older
+  entries and Down to return to the draft.
 - Chart controls support keyboard navigation with Alt+T and an overflow menu
   on narrow figures. Plots use a lighter grid, palette-aware legends and
   distinct styles for the first two traces.
@@ -25,6 +70,16 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Switching themes keeps open windows alive while Qt updates their styles,
+  preventing a crash during Python garbage collection.
+- Renaming a scatter series keeps its pending points. Bounded series
+  preserve sample metadata and remove expired highlights.
+- Narrow regex fields keep the caret and validation diamond visible.
+- An explicit `row=0` inserts before the first item in both editable lists.
+- Flow layouts mirror each line in right-to-left interfaces.
+- Chart regions and their limits follow logarithmic axis changes.
+- Changing marker size or line width keeps toolbar visibility choices intact.
+- Auto-width combo boxes shrink when their widest label is removed or edited.
 - Duplicating rows preserves integer spin box values. Failed imports leave
   the current editors intact.
 - Regex and filter listeners see the updated validation state. Combined
@@ -119,8 +174,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/c906532...HEAD
-[3.0.5]: https://github.com/anthony-bouh/pyqt-widget-kit/commit/c906532
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.0.0
+[3.0.5]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v3.0.5
 [3.0.4]: https://github.com/anthony-bouh/pyqt-widget-kit/commit/56856a1
 [3.0.3]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v3.0.3
 [3.0.2]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v3.0.2

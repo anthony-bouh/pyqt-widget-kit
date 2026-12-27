@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import BaseFigureWidget, load_stylesheets
+from pyqt_widget_kit import BaseFigureWidget, FigureSettingsPanel, load_stylesheets
 
 
 class BaseFigureDemo(QtWidgets.QWidget):
@@ -21,27 +21,7 @@ class BaseFigureDemo(QtWidgets.QWidget):
         self.figure.legend.setColumnCount(2)
         self.figure.line_width = 2
 
-        self.mode_combo = QtWidgets.QComboBox()
-        self.mode_combo.addItem("Lines", "lines")
-        self.mode_combo.addItem("Markers", "markers")
-        self.mode_combo.addItem("Lines + markers", "lines+markers")
-
-        self.line_width_spin = QtWidgets.QSpinBox()
-        self.line_width_spin.setRange(1, 8)
-        self.line_width_spin.setValue(self.figure.line_width)
-
-        self.marker_size_spin = QtWidgets.QSpinBox()
-        self.marker_size_spin.setRange(2, 16)
-        self.marker_size_spin.setValue(self.figure.marker_size)
-
-        self.legend_check = QtWidgets.QCheckBox("Legend")
-        self.legend_check.setChecked(self.figure.show_legend)
-
-        self.grid_x_check = QtWidgets.QCheckBox("Grid X")
-        self.grid_x_check.setChecked(self.figure.show_grid_x)
-
-        self.grid_y_check = QtWidgets.QCheckBox("Grid Y")
-        self.grid_y_check.setChecked(self.figure.show_grid_y)
+        self.settings_panel = FigureSettingsPanel(self.figure)
 
         self.add_button = QtWidgets.QPushButton("Add Curve")
         self.region_button = QtWidgets.QPushButton("Add Region")
@@ -53,22 +33,12 @@ class BaseFigureDemo(QtWidgets.QWidget):
         self.remove_button = QtWidgets.QPushButton("Remove Last")
         self.range_button = QtWidgets.QPushButton("Focus Range")
         self.auto_range_button = QtWidgets.QPushButton("Auto Range")
-        self.crosshair_check = QtWidgets.QCheckBox("Crosshair")
         self.log_y_check = QtWidgets.QCheckBox("Log Y")
         self.status_label = QtWidgets.QLabel("Ready")
         self.status_label.setMinimumWidth(260)
 
         controls = QtWidgets.QHBoxLayout()
-        controls.addWidget(QtWidgets.QLabel("Mode"))
-        controls.addWidget(self.mode_combo)
-        controls.addWidget(QtWidgets.QLabel("Line"))
-        controls.addWidget(self.line_width_spin)
-        controls.addWidget(QtWidgets.QLabel("Marker"))
-        controls.addWidget(self.marker_size_spin)
-        controls.addWidget(self.legend_check)
-        controls.addWidget(self.grid_x_check)
-        controls.addWidget(self.grid_y_check)
-        controls.addStretch()
+        controls.addWidget(self.settings_panel, 1)
         controls.addWidget(self.add_button)
         controls.addWidget(self.region_button)
         controls.addWidget(self.clear_button)
@@ -81,7 +51,6 @@ class BaseFigureDemo(QtWidgets.QWidget):
         feature_controls.addWidget(self.remove_button)
         feature_controls.addWidget(self.range_button)
         feature_controls.addWidget(self.auto_range_button)
-        feature_controls.addWidget(self.crosshair_check)
         feature_controls.addWidget(self.log_y_check)
         feature_controls.addStretch()
         feature_controls.addWidget(self.status_label)
@@ -91,12 +60,6 @@ class BaseFigureDemo(QtWidgets.QWidget):
         layout.addLayout(feature_controls)
         layout.addWidget(self.figure)
 
-        self.mode_combo.currentIndexChanged.connect(self._apply_style)
-        self.line_width_spin.valueChanged.connect(self._apply_style)
-        self.marker_size_spin.valueChanged.connect(self._apply_style)
-        self.legend_check.toggled.connect(self._apply_style)
-        self.grid_x_check.toggled.connect(self._apply_style)
-        self.grid_y_check.toggled.connect(self._apply_style)
         self.add_button.clicked.connect(self._add_curve)
         self.region_button.clicked.connect(self._add_region)
         self.clear_button.clicked.connect(self._clear)
@@ -106,26 +69,11 @@ class BaseFigureDemo(QtWidgets.QWidget):
         self.remove_button.clicked.connect(self._remove_last_curve)
         self.range_button.clicked.connect(self._focus_range)
         self.auto_range_button.clicked.connect(self._auto_range)
-        self.crosshair_check.toggled.connect(self._toggle_crosshair)
         self.log_y_check.toggled.connect(self._toggle_log_y)
         self.figure.cursorPositionChanged.connect(self._show_cursor_position)
 
         self._add_initial_data()
         self.resize(980, 620)
-
-    def _apply_style(self, *_args: object) -> None:
-        settings = self.figure.current_settings()
-        settings.update(
-            {
-                "mode": self.mode_combo.currentData(),
-                "line_width": self.line_width_spin.value(),
-                "marker_size": self.marker_size_spin.value(),
-                "show_legend": self.legend_check.isChecked(),
-                "show_grid_x": self.grid_x_check.isChecked(),
-                "show_grid_y": self.grid_y_check.isChecked(),
-            }
-        )
-        self.figure.apply_settings(settings)
 
     def _add_initial_data(self) -> None:
         x = np.linspace(0.0, 8.0, 400)
@@ -214,10 +162,6 @@ class BaseFigureDemo(QtWidgets.QWidget):
     def _auto_range(self) -> None:
         self.figure.auto_range(padding=0.08)
         self._set_status("Auto range applied")
-
-    def _toggle_crosshair(self, checked: bool) -> None:
-        self.figure.enable_crosshair(checked)
-        self._set_status(f"Crosshair enabled: {checked}")
 
     def _toggle_log_y(self, checked: bool) -> None:
         self.figure.set_log_mode(y=checked)

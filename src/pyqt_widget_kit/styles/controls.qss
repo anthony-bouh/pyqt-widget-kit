@@ -1,0 +1,92 @@
+QLineEdit, QComboBox, QAbstractSpinBox, QTextEdit, QPlainTextEdit {
+    background: palette(base);
+    color: palette(text);
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+    border: $border solid palette(mid);
+    border-radius: $radius;
+    padding: $vertical $pad;
+    min-height: $inner;
+}
+QLineEdit:hover, QComboBox:hover, QAbstractSpinBox:hover,
+QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
+    border-color: palette(highlight);
+}
+QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {
+    color: $muted;
+    background: palette(alternate-base);
+    border-color: palette(mid);
+}
+/* Keep the names frameless without changing the row height for this density. */
+EditableStringListWidget QLineEdit#lineEdit {
+    background: transparent;
+    border: none;
+    margin: $border 0;
+    padding: $vertical 0;
+}
+QComboBox QLineEdit, QAbstractSpinBox QLineEdit {
+    background: transparent;
+    border: none;
+    padding: 0;
+    min-height: 0;
+}
+QComboBox, QDateTimeEdit[calendarPopup="true"] { padding-right: $arrow; }
+QComboBox::drop-down, QDateTimeEdit::drop-down {
+    width: $arrow;
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    border: none;
+}
+QComboBox::down-arrow, QDateTimeEdit::down-arrow, QAbstractSpinBox::down-arrow {
+    image: url("$icons/chevron-down.svg");
+    width: 13px;
+    height: 13px;
+}
+QAbstractSpinBox::up-arrow {
+    image: url("$icons/chevron-up.svg");
+    width: 13px;
+    height: 13px;
+}
+QAbstractSpinBox { padding-right: $arrow; }
+QAbstractSpinBox[buttonSymbols="2"] { padding-right: $pad; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+    width: $arrow;
+    border: none;
+    subcontrol-origin: padding;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+    background: palette(alternate-base);
+    border-radius: $small;
+}
+QSlider::groove:horizontal, QSlider::groove:vertical {
+    background: palette(mid);
+    border-radius: 2px;
+}
+QSlider::groove:horizontal { height: 4px; }
+QSlider::groove:vertical { width: 4px; }
+QSlider::sub-page:horizontal, QSlider::add-page:vertical {
+    background: palette(highlight);
+    border-radius: 2px;
+}
+QSlider::handle:horizontal, QSlider::handle:vertical {
+    background: palette(base);
+    border: 2px solid palette(highlight);
+    border-radius: $round;
+}
+QSlider::handle:horizontal { width: $handle; margin: $overlap 0; }
+QSlider::handle:vertical { height: $handle; margin: 0 $overlap; }
+QSlider::handle:focus, QSlider::handle:hover { background: palette(highlight); }
+QProgressBar {
+    min-height: $inner;
+    background: palette(alternate-base);
+    color: palette(text);
+    border: $border solid palette(mid);
+    border-radius: $radius;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background: $progress;
+    border-radius: $small;
+}

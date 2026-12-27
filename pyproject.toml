@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyqt-widget-kit"
-version = "3.0.5"
+version = "4.0.0"
 description = "Reusable PyQt6 widgets and graph helpers."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "numpy>=1.26",
     "PyQt6>=6.6",
@@ -21,7 +22,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: X11 Applications :: Qt",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -43,9 +43,12 @@ Changelog = "https://github.com/anthony-bouh/pyqt-widget-kit/blob/main/CHANGELOG
 Releases = "https://github.com/anthony-bouh/pyqt-widget-kit/releases"
 Issues = "https://github.com/anthony-bouh/pyqt-widget-kit/issues"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
 where = ["src"]
-exclude = ["pyqt_widget_kit.svg", "pyqt_widget_kit.svg.*"]
+namespaces = false
 
 [tool.setuptools.package-data]
 pyqt_widget_kit = ["py.typed", "svg/*.svg", "svg/file-icons/*/*.svg", "styles/*.qss"]

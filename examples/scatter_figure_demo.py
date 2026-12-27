@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import ScatterFigureWidget, load_stylesheets
+from pyqt_widget_kit import ScatterFigureWidget, FigureSettingsPanel, load_stylesheets
 
 
 class ScatterFigureDemo(QtWidgets.QWidget):
@@ -17,29 +17,9 @@ class ScatterFigureDemo(QtWidgets.QWidget):
 
         self.figure = ScatterFigureWidget()
         self.figure.set_titles("Batch Measurements", "Temperature", "Pressure")
-        self.figure.set_legend_position("top-right")
+        self.figure.set_legend_position("top-left")
 
-        self.mode_combo = QtWidgets.QComboBox()
-        self.mode_combo.addItem("Markers", "markers")
-        self.mode_combo.addItem("Lines", "lines")
-        self.mode_combo.addItem("Lines + markers", "lines+markers")
-
-        self.line_width_spin = QtWidgets.QSpinBox()
-        self.line_width_spin.setRange(1, 8)
-        self.line_width_spin.setValue(self.figure.line_width)
-
-        self.marker_size_spin = QtWidgets.QSpinBox()
-        self.marker_size_spin.setRange(2, 20)
-        self.marker_size_spin.setValue(self.figure.marker_size)
-
-        self.legend_check = QtWidgets.QCheckBox("Legend")
-        self.legend_check.setChecked(self.figure.show_legend)
-
-        self.grid_x_check = QtWidgets.QCheckBox("Grid X")
-        self.grid_x_check.setChecked(self.figure.show_grid_x)
-
-        self.grid_y_check = QtWidgets.QCheckBox("Grid Y")
-        self.grid_y_check.setChecked(self.figure.show_grid_y)
+        self.settings_panel = FigureSettingsPanel(self.figure)
 
         self.selection_check = QtWidgets.QCheckBox("Rectangle")
         self.add_button = QtWidgets.QPushButton("Add Series")
@@ -50,16 +30,7 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         self.status_label.setMinimumWidth(340)
 
         controls = QtWidgets.QHBoxLayout()
-        controls.addWidget(QtWidgets.QLabel("Mode"))
-        controls.addWidget(self.mode_combo)
-        controls.addWidget(QtWidgets.QLabel("Line"))
-        controls.addWidget(self.line_width_spin)
-        controls.addWidget(QtWidgets.QLabel("Marker"))
-        controls.addWidget(self.marker_size_spin)
-        controls.addWidget(self.legend_check)
-        controls.addWidget(self.grid_x_check)
-        controls.addWidget(self.grid_y_check)
-        controls.addStretch()
+        controls.addWidget(self.settings_panel, 1)
         controls.addWidget(self.clear_button)
 
         feature_controls = QtWidgets.QHBoxLayout()
@@ -75,12 +46,6 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         layout.addLayout(feature_controls)
         layout.addWidget(self.figure)
 
-        self.mode_combo.currentIndexChanged.connect(self._apply_style)
-        self.line_width_spin.valueChanged.connect(self._apply_style)
-        self.marker_size_spin.valueChanged.connect(self._apply_style)
-        self.legend_check.toggled.connect(self._apply_style)
-        self.grid_x_check.toggled.connect(self._apply_style)
-        self.grid_y_check.toggled.connect(self._apply_style)
         self.selection_check.toggled.connect(self._toggle_rectangle_selection)
         self.add_button.clicked.connect(lambda: self._add_series())
         self.select_button.clicked.connect(lambda: self._select_center_points())
@@ -93,18 +58,6 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         self._series_counter = 0
         self._add_initial_data()
         self.resize(980, 620)
-
-    def _apply_style(self, *_args: object) -> None:
-        self.figure.apply_settings(
-            {
-                "mode": self.mode_combo.currentData(),
-                "line_width": self.line_width_spin.value(),
-                "marker_size": self.marker_size_spin.value(),
-                "show_legend": self.legend_check.isChecked(),
-                "show_grid_x": self.grid_x_check.isChecked(),
-                "show_grid_y": self.grid_y_check.isChecked(),
-            }
-        )
 
     def _add_initial_data(self) -> None:
         self._add_series("Batch A", "#0b7285", phase=0.0)

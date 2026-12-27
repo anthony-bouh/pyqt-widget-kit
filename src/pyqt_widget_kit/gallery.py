@@ -1,0 +1,472 @@
+"""Run the interactive gallery with python -m pyqt_widget_kit.gallery."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6.QtCore import Qt
+
+from . import (
+    AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, ClearButton, ConfirmButton,
+    DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
+    EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
+    HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, MultiSelectComboBox,
+    OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit, RemoveButton, RightLeftButton,
+    ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, UpDownButton, apply_theme,
+    load_stylesheets, restore_theme,
+)
+from ._comparison import ComparisonTabs
+
+
+_GALLERY_STYLE = """
+QFrame#sidebar, QFrame#card, QFrame#activity { background: palette(base); }
+QFrame#sidebar { border-right: 1px solid palette(mid); }
+QFrame#activity { border-top: 1px solid palette(mid); }
+QFrame#card { border: 1px solid palette(mid); border-radius: 12px; }
+QLabel#brand { font-size: 15pt; font-weight: 700; }
+QLabel#title { font-size: 19pt; font-weight: 700; }
+QLabel#cardTitle { font-size: 11pt; font-weight: 600; }
+QLabel#section { font-size: 8pt; font-weight: 700; letter-spacing: 1px; color: palette(highlight); }
+QLabel#logo {
+    border-radius: 9px; font-size: 13pt; font-weight: 700;
+    color: palette(highlighted-text); background: palette(highlight);
+}
+IconButton#nav {
+    text-align: left; padding: 7px 10px; background: transparent;
+    border-radius: 7px; border: 1px solid transparent;
+}
+IconButton#nav:hover { background: palette(button); }
+IconButton#nav:checked {
+    background: palette(alternate-base); border-left: 3px solid palette(highlight); padding-left: 8px;
+}
+IconButton#nav:focus { border-color: palette(highlight); }
+QScrollArea#page { background: transparent; border: none; }
+"""
+
+
+def _label(text: str, role: str) -> QtWidgets.QLabel:
+    label = QtWidgets.QLabel(text)
+    label.setObjectName(role)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    return label
+
+
+def _combo(labels: list[str]) -> QtWidgets.QComboBox:
+    box = QtWidgets.QComboBox()
+    box.addItems(labels)
+    return box
+
+
+def _card(page: QtWidgets.QVBoxLayout, title: str, stretch: int = 0) -> QtWidgets.QVBoxLayout:
+    frame = QtWidgets.QFrame()
+    frame.setObjectName("card")
+    layout = QtWidgets.QVBoxLayout(frame)
+    layout.setContentsMargins(18, 15, 18, 18)
+    layout.setSpacing(13)
+    layout.addWidget(_label(title, "cardTitle"))
+    page.addWidget(frame, stretch)
+    return layout
+
+
+def _field(layout: QtWidgets.QVBoxLayout, name: str, widget: QtWidgets.QWidget) -> None:
+    row = QtWidgets.QHBoxLayout()
+    label = QtWidgets.QLabel(name)
+    label.setMinimumWidth(max(102, label.fontMetrics().horizontalAdvance("Comparison") + 12))
+    label.setBuddy(widget)
+    row.addWidget(label, 0, Qt.AlignmentFlag.AlignVCenter)
+    row.addWidget(widget, 1)
+    layout.addLayout(row)
+
+
+class _SignalPreview(QtWidgets.QWidget):
+    """Display the effect of gain, time range and opacity on one sample signal."""
+
+    def __init__(self, gain: FloatSlider, interval: RangeSlider, opacity: HorizontalSlider) -> None:
+        super().__init__()
+        self.gain, self.interval, self.opacity = gain, interval, opacity
+        self.setFixedHeight(110)
+        self.setAccessibleName("Signal preview")
+        for signal in (gain.valueChanged, interval.valuesChanged, opacity.valueChanged):
+            signal.connect(self.update)
+        x = np.linspace(0, 120, 721)
+        self.samples = np.sin(1.6*x) * (0.32 + 0.68*np.sin(0.13*x)**2)
+
+    def paintEvent(self, event) -> None:
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        accent = self.palette().highlight().color()
+        painter.setBrush(self.palette().alternateBase())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(self.rect(), 7, 7)
+        width, mid = self.width(), self.height() / 2
+        start, end = [width * v / 120 for v in self.interval.values()]
+        fill = QtGui.QColor(accent)
+        fill.setAlpha(30)
+        painter.fillRect(QtCore.QRectF(start, 0, end - start, self.height()), fill)
+        painter.setPen(self.palette().mid().color())
+        painter.drawLine(0, int(mid), width, int(mid))
+        painter.setPen(accent)
+        for x in (start, end):
+            painter.drawLine(int(x), 0, int(x), self.height())
+        amplitude = mid * 0.42 * 10 ** (self.gain.value() / 20)
+        points = QtGui.QPolygonF([
+            QtCore.QPointF(width * i / (len(self.samples) - 1), mid - amplitude * sample)
+            for i, sample in enumerate(self.samples)
+        ])
+        painter.setOpacity(self.opacity.value() / 100)
+        painter.setPen(QtGui.QPen(self.palette().text(), 1.4))
+        painter.drawPolyline(points)
+        painter.setClipRect(QtCore.QRectF(start, 0, end - start, self.height()))
+        painter.setPen(QtGui.QPen(accent, 2))
+        painter.drawPolyline(points)
+        painter.end()
+
+
+class WidgetGallery(QtWidgets.QWidget):
+    """Live examples with shared appearance controls and a signal readout."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._host_sheet = QtWidgets.QApplication.instance().styleSheet()
+        self.setWindowTitle("PyQt Widget Kit  ·  Gallery")
+        self.setStyleSheet(_GALLERY_STYLE)
+        # Leave space for the comparison grid when the host uses larger fonts.
+        extra = max(0, self.fontMetrics().height() - 17)
+        screen = self.screen().availableGeometry()
+        self.resize(min(1020 + 26 * extra, max(1020, screen.width() - 50)),
+                    min(716 + 15 * extra, max(716, screen.height() - 80)))
+        root = QtWidgets.QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        sidebar = QtWidgets.QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setMinimumWidth(196)
+        nav = QtWidgets.QVBoxLayout(sidebar)
+        nav.setContentsMargins(16, 22, 16, 18)
+        nav.setSpacing(5)
+        brand = QtWidgets.QHBoxLayout()
+        logo = _label("Qt", "logo")
+        logo.setFixedSize(38, 38)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand.addWidget(logo)
+        brand.addWidget(_label("Widget Kit", "brand"))
+        brand.addStretch()
+        nav.addLayout(brand)
+        root.addWidget(sidebar)
+        content = QtWidgets.QVBoxLayout()
+        content.setSpacing(0)
+        root.addLayout(content, 1)
+        self.pages = QtWidgets.QStackedWidget()
+        content.addWidget(self.pages, 1)
+        activity = QtWidgets.QFrame()
+        activity.setObjectName("activity")
+        activity_layout = QtWidgets.QHBoxLayout(activity)
+        activity_layout.setContentsMargins(24, 14, 24, 14)
+        activity_layout.setSpacing(15)
+        activity_layout.addWidget(_label("LAST CHANGE", "section"))
+        self.status = _label("Adjust a control to see its value here.", "result")
+        self.status.setWordWrap(True)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        activity_layout.addWidget(self.status, 1)
+        content.addWidget(activity)
+        self.navigation = QtWidgets.QButtonGroup(self)
+        self.navigation.idClicked.connect(self._show_page)
+        for index, (name, icon, build) in enumerate((
+            ("Values & choices", "bars-progress", self._values),
+            ("Files & filters", "folder", self._files),
+            ("Menus & buttons", "dots", self._menus),
+            ("Editable lists", "text", self._lists),
+            ("Qt comparison", "grip-lines-vertical", self._comparison),
+            ("Line chart", "analytics", self._line_chart),
+            ("Scatter plot", "square-crosshair", self._scatter_plot),
+        )):
+            if index in (0, 5):
+                nav.addSpacing(18)
+                nav.addWidget(_label("CONTROLS" if index == 0 else "CHARTS", "section"))
+            button = IconButton(f"svg/{icon}.svg", button_size=None, icon_size=15)
+            button.setText(name.replace("&", "&&"))
+            button.setObjectName("nav")
+            button.setCheckable(True)
+            button.setChecked(index == 0)
+            self.navigation.addButton(button, index)
+            nav.addWidget(button)
+            area = QtWidgets.QScrollArea()
+            area.setObjectName("page")
+            area.setWidgetResizable(True)
+            body = QtWidgets.QWidget()
+            page = QtWidgets.QVBoxLayout(body)
+            page.setContentsMargins(26, 22, 26, 26)
+            page.setSpacing(16)
+            page.addWidget(_label(name, "title"))
+            build(page)
+            if index < 4:
+                page.addStretch()
+            area.setWidget(body)
+            self.pages.addWidget(area)
+
+        nav.addStretch(1)
+        nav.addSpacing(16)
+        nav.addWidget(_label("APPEARANCE", "section"))
+        self.integration = _combo(["Application theme", "Kit only", "Host defaults"])
+        self.theme = _combo(["Light", "Dark", "System"])
+        self.density = _combo(["Comfortable", "Compact", "Native"])
+        self.accent = _combo(["Teal", "Blue", "Plum"])
+        for name, field in (("Styling", self.integration), ("Theme", self.theme),
+                            ("Density", self.density), ("Accent", self.accent)):
+            field.setAccessibleName(name)
+            field.setToolTip(name)
+            field.currentIndexChanged.connect(self._apply_appearance)
+            nav.addWidget(field)
+        self._apply_appearance()
+
+    def _apply_appearance(self) -> None:
+        app = QtWidgets.QApplication.instance()
+        mode = self.integration.currentIndex()
+        for field in (self.theme, self.density, self.accent):
+            field.setEnabled(mode == 0)
+        if mode:
+            restore_theme(app)
+            kit = "\n" + load_stylesheets() if mode == 1 else ""
+            app.setStyleSheet(self._host_sheet + kit)
+            return
+        colors = (None, "#84b7ff", "#d9a8ff") if self.theme.currentIndex() == 1 else (None, "#215fc4", "#8144ae")
+        apply_theme(app, self.theme.currentText().lower(), density=self.density.currentText().lower(),
+                    accent=colors[self.accent.currentIndex()])
+
+    def closeEvent(self, event) -> None:
+        app = QtWidgets.QApplication.instance()
+        restore_theme(app)
+        app.setStyleSheet(self._host_sheet)
+        super().closeEvent(event)
+
+    def _show_page(self, index: int) -> None:
+        self.pages.setCurrentIndex(index)
+        if self.comparison.isVisible() and self.comparison.currentIndex() == 0:
+            self.comparison.file.setFocus()
+
+    def _comparison(self, page) -> None:
+        self.comparison = ComparisonTabs()
+        page.addWidget(self.comparison, 1)
+        self._watch(self.comparison.file.textChanged, "File")
+        self._watch(self.comparison.conditions.textChanged, "Conditions")
+
+    def _watch(self, signal, name: str) -> None:
+        def update(*values):
+            value = ", ".join(str(item) for item in values)
+            self.status.setText(f"{name}   ·   {value or 'Empty'}")
+        signal.connect(update)
+
+    def _values(self, page) -> None:
+        layout = _card(page, "Numeric sliders")
+        gain = FloatSlider(minimum=-12, maximum=12, value=3.5, step=0.1, decimals=1, suffix=" dB")
+        interval = RangeSlider(minimum=0, maximum=120, values=(20, 85), suffix=" s")
+        opacity = HorizontalSlider()
+        opacity.setRange(0, 100)
+        opacity.setValue(70)
+        for name, field, signal in (
+            ("Gain", gain, gain.valueChanged), ("Time window", interval, interval.valuesChanged),
+            ("Opacity", opacity, opacity.valueChanged),
+        ):
+            _field(layout, name, field)
+            self._watch(signal, name)
+        layout.addWidget(_SignalPreview(gain, interval, opacity))
+        layout = _card(page, "Selections and ratings")
+        self.channels = MultiSelectComboBox(
+            items=["Temperature", "Pressure", "Humidity", "Voltage", "Current", "Power", "Frequency"]
+        )
+        self.channels.setSelectedItems(["Temperature", "Pressure"])
+        _field(layout, "Channels", self.channels)
+        self._watch(self.channels.selectionChanged, "Channels")
+        pills = PillSelector()
+        pills.setContentsMargins(0, 0, 0, 0)
+        pills.set_pills(["Minimum", "Mean", "Median", "Maximum", "Std. deviation"])
+        pills.set_selected_pills(["Mean", "Maximum"])
+        _field(layout, "Statistics", pills)
+        self._watch(pills.selectionChanged, "Statistics")
+
+        ratings = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(ratings)
+        row.setContentsMargins(0, 0, 0, 0)
+        clear = ClearButton(tooltip="Clear ratings")
+        for rating in (StarRatingWidget(value=3), StarRatingWidget(max_stars=10, value=7)):
+            name = f"Rating out of {rating.maximum()}"
+            rating.setAccessibleName(name)
+            if ratings.focusProxy() is None:
+                ratings.setFocusProxy(rating)
+            self._watch(rating.valueChanged, name)
+            clear.clicked.connect(rating.clear)
+            row.addWidget(rating)
+            row.addStretch()
+        row.addWidget(clear)
+        _field(layout, "Ratings", ratings)
+
+    def _files(self, page) -> None:
+        layout = _card(page, "File and directory paths")
+        source = FileLineEdit(text=__file__, extensions=["py", "csv", "h5", "txt"])
+        output = FileLineEdit(mode="save", extensions=["csv"], text="measurements.csv")
+        folder = DirectoryLineEdit(text=str(Path.home()))
+        for name, editor in (("Open file", source), ("Save as", output), ("Folder", folder)):
+            _field(layout, name, editor)
+            self._watch(editor.textChanged, name)
+        layout = _card(page, "Live validation")
+        pattern = RegexLineEdit(multi_regex_enabled=True)
+        pattern.setText(r"^sensor_\d+$")
+        _field(layout, "Pattern", pattern)
+        filters = StringFilterLineEdit()
+        filters.setText("status==ok; count>=3")
+        _field(layout, "Conditions", filters)
+        result = _label("", "result")
+        result.setWordWrap(True)
+        layout.addWidget(result)
+
+        def evaluate():
+            match = filters.matches({"status": "ok", "count": 4})
+            verdict = "match" if match else "no match"
+            if filters.isInvalid():
+                verdict = "invalid filter"
+            result.setText(f"Sample with status = ok and count = 4   ·   {verdict}")
+
+        filters.textChanged.connect(evaluate)
+        pattern.textChanged.connect(lambda: self.status.setText("Valid pattern" if pattern.isValid() else "Invalid pattern"))
+        self._watch(filters.textChanged, "Conditions")
+        evaluate()
+
+    def _menus(self, page) -> None:
+        layout = _card(page, "Combo boxes")
+        auto = AutoWidthComboBox()
+        auto.addItems(["Elapsed time", "Relative humidity", "Atmospheric pressure"])
+        search = SearchableComboBox()
+        search.addItems(["Amplitude", "Average", "Baseline", "Frequency", "Phase", "Power spectrum"])
+        history = HistoryComboBox()
+        history.set_history(["Last experiment", "Room temperature", "Run 42"])
+        history.lineEdit().setPlaceholderText("Enter to submit, Up to recall")
+        for name, box in (("Auto width", auto), ("Search", search), ("History", history)):
+            _field(layout, name, box)
+            self._watch(box.currentTextChanged, name)
+        layout = _card(page, "Action buttons")
+        actions = QtWidgets.QGridLayout()
+        presets = (AddButton, RemoveButton, DuplicateButton, ClearButton, BrowseButton, ConfirmButton, DeleteButton)
+        for column, preset in enumerate(presets):
+            small = preset()
+            name = small.toolTip()
+            labeled = preset(text=name)
+            actions.addWidget(small, 0, column, Qt.AlignmentFlag.AlignHCenter)
+            actions.addWidget(labeled, 1, column)
+            for button in (small, labeled):
+                button.clicked.connect(lambda checked, action=name: self.status.setText(f"{action} clicked"))
+        layout.addLayout(actions)
+        action_card = layout.parentWidget()
+
+        layout = _card(page, "Menus and toggles")
+        row = QtWidgets.QHBoxLayout()
+        menu = QtWidgets.QMenu(self)
+        for name in ("Measurements", "Settings", "Help"):
+            menu.addAction(name).triggered.connect(lambda checked, n=name: self.status.setText(n))
+        for button in (IconButton("svg/refresh.svg", "Refresh"), UpDownButton(), RightLeftButton(),
+                       IconMenuButton(menu, "More actions"), PillButton("Pin selection")):
+            row.addWidget(button)
+            button.clicked.connect(lambda checked, b=button: self.status.setText(
+                (b.toolTip() or b.text()) + ("   ·   Selected" if checked else "")
+            ))
+        enabled = OnOffButton(text="Enable action buttons", checked=True)
+        enabled.toggled.connect(action_card.setEnabled)
+        enabled.toggled.connect(
+            lambda on: self.status.setText("Action buttons enabled" if on else "Action buttons disabled")
+        )
+        row.addWidget(enabled)
+        row.addStretch()
+        layout.addLayout(row)
+
+    def _lists(self, page) -> None:
+        strings = EditableStringListWidget()
+        for value in ("Baseline", "Warm-up", "Acquisition"):
+            strings.addRow(value)
+        rows = DynamicRowListWidget(lambda: [
+            QtWidgets.QLineEdit(), _combo(["Temperature", "Pressure", "Voltage"]), QtWidgets.QSpinBox()
+        ])
+        rows.from_list([["Probe A", "Temperature", 12], ["Probe B", "Voltage", 8]])
+        for title, widget in (("Reorderable names", strings), ("Mixed editors", rows)):
+            layout = _card(page, title)
+            widget.setFixedHeight(135)
+            layout.addWidget(widget)
+            actions = QtWidgets.QHBoxLayout()
+            add = AddButton(text="Add row")
+            add.clicked.connect(lambda checked, w=widget: w.addRow())
+            read = QtWidgets.QPushButton("Read values")
+            read.clicked.connect(lambda checked, w=widget: self.status.setText(str(w.to_list())))
+            actions.addWidget(add)
+            actions.addWidget(read)
+            actions.addStretch()
+            layout.addLayout(actions)
+
+    def _plot(self, page, figure, title):
+        layout = _card(page, title, 1)
+        layout.addWidget(FigureSettingsPanel(figure))
+        figure.setMinimumHeight(230)
+        figure.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Ignored)
+        layout.addWidget(figure, 1)
+        actions = QtWidgets.QHBoxLayout()
+        for label, fn in (("Fit data", figure.auto_range), ("Restore samples", lambda: self._populate(figure))):
+            button = QtWidgets.QPushButton(label)
+            button.clicked.connect(lambda checked, action=fn: action())
+            actions.addWidget(button)
+        layout.addLayout(actions)
+        self._populate(figure)
+        figure.settingsChanged.connect(lambda s: self.status.setText(
+            f"{s['mode'].capitalize()}   ·   Line {s['line_width']} px   ·   Marker {s['marker_size']} px"
+        ))
+        return actions
+
+    def _populate(self, figure) -> None:
+        figure.clear_trace()
+        figure.clear_regions()
+        if isinstance(figure, ScatterFigureWidget):
+            for name, phase in (("Morning", 0), ("Evening", 0.8)):
+                x = np.linspace(10, 90, 36)
+                figure.add_points(x, 20 + 0.4*x + 7*np.sin(x/8 + phase), series_name=name, auto_range=False)
+        else:
+            x = np.linspace(0, 10, 501)
+            figure.add_dataset(np.sin(2*x) * np.exp(-x/12), x, name="Signal")
+            figure.add_dataset(0.55*np.cos(2*x), x, name="Reference")
+        figure.auto_range(padding=0.1)
+
+    def _line_chart(self, page) -> None:
+        self.line = BaseFigureWidget()
+        self.line.set_titles("", "Time (s)", "Amplitude")
+        self.line.line_width = 2
+        actions = self._plot(page, self.line, "Signal and reference")
+        add = AddButton(text="Add region")
+        add.clicked.connect(self.line.toolbar_buttons["add_region"].click)
+        actions.addWidget(add)
+        actions.addStretch()
+
+    def _scatter_plot(self, page) -> None:
+        self.scatter = ScatterFigureWidget()
+        self.scatter.marker_size = 9
+        self.scatter.set_legend_position("top-left")
+        self.scatter.set_titles("", "Time (min)", "Reading")
+        actions = self._plot(page, self.scatter, "Measurements")
+        select = QtWidgets.QCheckBox("Rectangle selection")
+        select.toggled.connect(self.scatter.enable_rectangle_selection)
+        self.scatter.selectionActiveChanged.connect(select.setChecked)
+        actions.addWidget(select)
+        actions.addStretch()
+        self.scatter.pointsSelected.connect(lambda points: self.status.setText(f"{len(points)} points selected"))
+        self.scatter.pointClicked.connect(lambda p: self.status.setText(
+            f"{p['series']}   ·   Time {p['x']:.2f} min   ·   Reading {p['y']:.2f}"
+        ))
+
+
+def main() -> int:
+    app = QtWidgets.QApplication(sys.argv)
+    app.setStyle("Fusion")
+    gallery = WidgetGallery()
+    gallery.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

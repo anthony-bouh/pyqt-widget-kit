@@ -1,0 +1,22 @@
+QScrollBar:vertical, QScrollBar:horizontal {
+    border: none;
+    margin: 0;
+    background: palette(base);
+}
+QScrollBar:vertical { width: $scroll; }
+QScrollBar:horizontal { height: $scroll; }
+QScrollBar::handle {
+    border-radius: $scroll_radius;
+    background: palette(mid);
+}
+QScrollBar::handle:vertical { min-height: $arrow; }
+QScrollBar::handle:horizontal { min-width: $arrow; }
+QScrollBar::handle:hover { background: $muted; }
+QScrollBar::handle:pressed { background: palette(highlight); }
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+    border: none;
+    background: transparent;
+}
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

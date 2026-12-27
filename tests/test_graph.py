@@ -9,10 +9,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import Qt
-from PyQt6.QtTest import QTest
+from PyQt6.QtTest import QSignalSpy, QTest
 import pyqtgraph as pg
 
 import pyqt_widget_kit.graph as graph_module
+from pyqt_widget_kit import FigureSettingsPanel
 from pyqt_widget_kit.graph import BaseFigureWidget
 
 
@@ -213,6 +214,56 @@ def test_empty_ranges_and_regions_do_not_crash(figure: BaseFigureWidget) -> None
     region = figure.add_vertical_region(1.0, 2.0)
 
     assert region in figure.plot.items()
+
+
+def test_log_region_toolbar_bounds_and_axis_changes(figure):
+    figure.add_dataset([1, 2, 3], x=[10, 100, 1000])
+    figure.set_log_mode(x=True)
+    figure.set_x_range(1, 3)
+    figure.toolbar_buttons["add_region"].click()
+    region = next(item for item in figure.plot.items() if isinstance(item, pg.LinearRegionItem))
+    assert region.getRegion() == pytest.approx((1.8, 2.2))
+    assert region.lines[0].bounds() == pytest.approx((1, 3))
+    region.setRegion((1.5, 2.5))
+    figure.plot.setLogMode(x=False)
+    assert region.getRegion() == pytest.approx((10**1.5, 10**2.5))
+    direct = figure.add_vertical_region(50, 150, bounds=(20, 200))
+    figure.set_log_mode(x=True)
+    assert direct.getRegion() == pytest.approx(np.log10([50, 150]))
+    assert direct.lines[0].bounds() == pytest.approx(np.log10([20, 200]))
+    figure.clear_regions()
+    assert region not in figure.plot.items() and direct not in figure.plot.items()
+
+
+def test_nonpositive_region_is_restored_after_log_mode(figure):
+    negative = figure.add_vertical_region(-20, -1)
+    crossing = figure.add_vertical_region(0, 40)
+    figure.set_log_mode(x=True)
+    assert not negative.isVisible()
+    assert np.isfinite(crossing.getRegion()).all()
+    figure.set_log_mode()
+    assert negative.isVisible() and negative.getRegion() == (-20, -1)
+    assert crossing.getRegion() == (0, 40)
+
+
+def test_settings_panel_and_toolbar_stay_synchronized(figure):
+    panel = FigureSettingsPanel(figure)
+    other = FigureSettingsPanel(figure, orientation=Qt.Orientation.Vertical)
+    events = QSignalSpy(figure.settingsChanged)
+    figure.toolbar_buttons["legend"].click()
+    panel.marker_size_spin.stepUp()
+    assert len(events) == 2
+    assert not panel.legend_check.isChecked() and not figure.show_legend
+    assert other.marker_size_spin.value() == figure.marker_size
+    figure.apply_settings({"mode": "markers", "show_grid_x": False, "line_width": 8})
+    assert len(events) == 3 and events[2][0] == figure.current_settings()
+    assert panel.mode_combo.currentData() == "markers"
+    assert not panel.grid_x_check.isChecked()
+    assert panel.line_width_spin.value() == 8
+    other.crosshair_check.click()
+    assert figure.crosshair_enabled and panel.crosshair_check.isChecked()
+    panel.close()
+    other.close()
 
 
 def test_plot_style_is_initialized_without_public_theme_api(figure: BaseFigureWidget) -> None:

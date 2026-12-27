@@ -1,47 +1,15 @@
 from __future__ import annotations
 
-import operator
 import re
-from dataclasses import dataclass
-from typing import Any, List, Optional, Pattern
+from typing import Any, List
 
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 
+from . import _validation
 from ._input_frame import InputFrame
+from ._validation import Condition, _REGEX_ERRORS
 from .buttons import IconButton
-
-_REGEX_ERRORS = (re.error, OverflowError, RecursionError)
-
-
-# Operators for string filter parsing/evaluation
-NUMERIC_OPS = {
-    "<": operator.lt,
-    ">": operator.gt,
-    "<=": operator.le,
-    ">=": operator.ge,
-    "==": operator.eq,
-    "=": operator.eq,
-    "!=": operator.ne,
-    "<>": operator.ne,
-}
-
-STRING_ORDER_OPS = {
-    "<": operator.lt,
-    ">": operator.gt,
-    "<=": operator.le,
-    ">=": operator.ge,
-}
-
-
-@dataclass
-class Condition:
-    key_pattern: Pattern
-    op: str
-    value: Any
-    is_numeric: bool
-    value_pattern: Optional[Pattern] = None
-
 
 class RegexLineEdit(InputFrame):
     """
@@ -84,28 +52,27 @@ class RegexLineEdit(InputFrame):
         self._multi_regex_enabled = multi_regex_enabled
         self._example = ''
         self._forced_error = ""
-        layout = self.layout()
         self._line_edit.textChanged.connect(self._handle_text_change)
 
         self._button_case = IconButton("svg/letter-case.svg", "Match case enabled.")
         self._button_case.setCheckable(True)
         self._button_case.setChecked(True)
         self._button_case.toggled.connect(self._toggle_case_mode)
-        layout.addWidget(self._button_case)
+        self._add_action(self._button_case)
 
         self._button_multi_regex = IconButton("svg/multiple-alt.svg", self._multi_tooltip())
         self._button_multi_regex.setCheckable(True)
         self._button_multi_regex.setChecked(multi_regex_enabled)
-        self._button_multi_regex.setVisible(multi_regex_enabled)
         self._button_multi_regex.toggled.connect(self._toggle_multi_regex_mode)
-        layout.addWidget(self._button_multi_regex)
+        self._add_action(self._button_multi_regex)
         
         self._button_regex = IconButton("svg/regex.svg", "Regex search enabled.")
         self._button_regex.setCheckable(True)
         self._button_regex.setChecked(True)
         self._button_regex.toggled.connect(self._toggle_regex_mode)
-        layout.addWidget(self._button_regex)
-        
+        self._add_action(self._button_regex)
+        self._configure_actions(multi_regex_enabled)
+
         self._update_status('Enter a Python regular expression (optional).', True)
 
     def _handle_text_change(self, text: str) -> None:
@@ -113,16 +80,10 @@ class RegexLineEdit(InputFrame):
         self.textChanged.emit(text)
 
     def _compile(self, text: str) -> re.Pattern | None:
-        raw = text.strip()
-        if not raw:
-            return None
-        parts = self._split_patterns(raw)
-        if not parts:
-            return None
-        if not self._regex_enabled:
-            parts = [re.escape(part) for part in parts]
-        flags = 0 if self._case_sensitive else re.IGNORECASE
-        return re.compile(self._join_patterns(parts), flags)
+        return _validation.compile_pattern(
+            text, regex_enabled=self._regex_enabled, multiple=self._multi_regex_enabled,
+            case_sensitive=self._case_sensitive,
+        )
 
     def _validate_regex(self, text: str) -> None:
         if not self._regex_enabled:
@@ -201,8 +162,16 @@ class RegexLineEdit(InputFrame):
     def isCaseSensitive(self) -> bool:
         return self._case_sensitive
 
+    def _configure_actions(self, multiple: bool) -> None:
+        actions = {self._button_case: "Match case"}
+        if multiple:
+            actions[self._button_multi_regex] = "Multiple patterns"
+        else:
+            self._button_multi_regex.hide()
+        self._set_secondary_actions(actions)
+
     def setMultiRegexEnabled(self, enabled: bool) -> None:
-        self._button_multi_regex.setVisible(enabled)
+        self._configure_actions(enabled)
         self._button_multi_regex.setChecked(enabled)
 
     def isMultiRegexEnabled(self) -> bool:
@@ -245,16 +214,6 @@ class RegexLineEdit(InputFrame):
             # setTextWithoutValidation() explicitly bypasses live validation.
             return None
 
-    def _split_patterns(self, text: str) -> list[str]:
-        if not self._multi_regex_enabled:
-            return [text]
-        return [part.strip() for part in text.split(';') if part.strip()]
-
-    def _join_patterns(self, parts: list[str]) -> str:
-        if len(parts) == 1:
-            return parts[0]
-        return '|'.join(f'(?:{part})' for part in parts)
-
 
 class StringFilterLineEdit(InputFrame):
     """
@@ -292,7 +251,6 @@ class StringFilterLineEdit(InputFrame):
         self._enabled = True
         self._cached_conditions: list[Condition] = []
 
-        layout = self.layout()
         self._line_edit.setPlaceholderText("key==value; other>=10")
         self._line_edit.textChanged.connect(self._handle_text_change)
 
@@ -300,7 +258,7 @@ class StringFilterLineEdit(InputFrame):
         self._button_regex.setCheckable(True)
         self._button_regex.setChecked(True)
         self._button_regex.toggled.connect(self._toggle_regex_mode)
-        layout.addWidget(self._button_regex)
+        self._add_action(self._button_regex)
 
         self._update_status('Enter filters like key==value; key2>=5', True)
 
@@ -336,51 +294,10 @@ class StringFilterLineEdit(InputFrame):
             self.validityChanged.emit(is_valid)
 
     def build_condition(self, key: str, op: str, value: str) -> Condition:
-        if op not in NUMERIC_OPS and op not in STRING_ORDER_OPS and op not in ('==', '=', '!=', '<>'):
-            raise ValueError(f"Unsupported operator '{op}'")
-
-        try:
-            numeric_value = float(value)
-            is_numeric = True
-            final_value: Any = numeric_value
-            value_pattern = None
-        except ValueError:
-            is_numeric = False
-            final_value = value
-            try:
-                value_pattern = re.compile(value) if self._regex_enabled else None
-            except _REGEX_ERRORS as exc:
-                raise ValueError(f"Invalid value regex: {exc}") from exc
-
-        try:
-            key_pattern = re.compile(key) if self._regex_enabled else re.compile(re.escape(key))
-        except _REGEX_ERRORS as exc:
-            raise ValueError(f"Invalid key regex: {exc}") from exc
-        return Condition(key_pattern=key_pattern, op=op, value=final_value, is_numeric=is_numeric, value_pattern=value_pattern)
+        return _validation.build_condition(key, op, value, regex_enabled=self._regex_enabled)
 
     def parse_conditions(self, text: str) -> List[Condition]:
-        """
-        Parse a filter string into Condition objects.
-
-        Format: `<key> <op> <value>` separated by ';'.
-        """
-        conditions: List[Condition] = []
-        parts = [p.strip() for p in text.split(';') if p.strip()]
-        if not parts:
-            return conditions
-
-        pattern = re.compile(r"(.+?)(<=|>=|==|!=|<>|<|>|=)(.*)")
-        for raw in parts:
-            match = pattern.fullmatch(raw)
-            if not match:
-                raise ValueError(f"Cannot parse '{raw}'")
-            key, op, value = (s.strip() for s in match.groups())
-            if not key or not value:
-                raise ValueError(f"Missing key/value in '{raw}'")
-            condition = self.build_condition(key, op, value)
-            conditions.append(condition)
-
-        return conditions
+        return _validation.parse_conditions(text, self.build_condition)
 
     def conditions(self) -> List[Condition]:
         """Return last parsed conditions (empty if invalid/disabled)."""
@@ -426,47 +343,4 @@ class StringFilterLineEdit(InputFrame):
         and the corresponding value passes the comparison.
         """
         # An incomplete expression must never silently widen a search.
-        if not self._current_valid:
-            return False
-        conditions = self.conditions()
-        if not conditions:
-            return True
-
-        for cond in conditions:
-            condition_matched = False
-            op_func = NUMERIC_OPS.get(cond.op) or STRING_ORDER_OPS.get(cond.op) or NUMERIC_OPS.get(cond.op)
-
-            for key, raw_val in values.items():
-                if not cond.key_pattern.search(str(key)):
-                    continue
-
-                try:
-                    if cond.is_numeric:
-                        val = float(raw_val)
-                        condition_matched = bool(op_func(val, cond.value))
-                    else:
-                        sval = str(raw_val)
-                        if cond.value_pattern:
-                            if cond.op in ('==', '='):
-                                condition_matched = bool(cond.value_pattern.search(sval))
-                            elif cond.op in ('!=', '<>'):
-                                condition_matched = not bool(cond.value_pattern.search(sval))
-                            elif cond.op in STRING_ORDER_OPS:
-                                condition_matched = bool(op_func(sval, str(cond.value)))
-                        else:
-                            if cond.op in ('==', '='):
-                                condition_matched = (sval == str(cond.value))
-                            elif cond.op in ('!=', '<>'):
-                                condition_matched = (sval != str(cond.value))
-                            elif cond.op in STRING_ORDER_OPS and op_func:
-                                condition_matched = bool(op_func(sval, str(cond.value)))
-                    if condition_matched:
-                        break
-                except Exception:
-                    # Ignore values that cannot be coerced and continue searching
-                    continue
-
-            if not condition_matched:
-                return False
-
-        return True
+        return self._current_valid and _validation.matches_conditions(self._cached_conditions, values)

@@ -234,3 +234,43 @@ def test_plot_log_mode_updates_existing_highlight_and_crosshair(figure, qapp):
     figure.set_log_mode()
     x, y = figure.highlight.getData()
     assert x.tolist() == [10] and y.tolist() == [100]
+
+
+def test_queue_flushes_once_per_series_and_preserves_input_order(figure, monkeypatch):
+    updates = []
+    fits = []
+    append = figure._append_points
+
+    def tracked(x, y, *args):
+        updates.append(len(x))
+        return append(x, y, *args)
+
+    monkeypatch.setattr(figure, "_append_points", tracked)
+    monkeypatch.setattr(figure, "auto_range", lambda **kwargs: fits.append(kwargs))
+    for i in range(50):
+        figure.queue_points([i], [i], series_name="A", metadata=[{"id": i}])
+    figure.queue_points([1], [4], series_name="B")
+    assert not updates
+    figure.flush_points()
+    assert updates == [50, 1] and len(fits) == 1
+    assert figure.series_names() == ["A", "B"]
+    assert figure.points_in_rect(49, 50, 49, 50)[0]["id"] == 49
+    figure.queue_points([50], [11], series_name="A")
+    assert figure.add_points([51], [10], series_name="A") == [51]
+
+
+def test_queued_points_draw_on_timer_and_clear_discards_pending(figure, qapp):
+    figure.set_update_interval(0)
+    figure.queue_points([5], [6])
+    assert figure.curve_length() == 0
+    qapp.processEvents()
+    assert figure.curve_length() == 1
+    figure.queue_points([7], [8])
+    figure.queue_points([7], [8], series_name="Other")
+    figure.toolbar_buttons["clear_curves"].click()
+    qapp.processEvents()
+    assert not figure.series_names()
+    with pytest.raises(ValueError):
+        figure.queue_points([0], [1, 2])
+    with pytest.raises(ValueError):
+        figure.set_update_interval(-1)

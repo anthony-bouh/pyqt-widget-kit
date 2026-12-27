@@ -1,41 +1,92 @@
 """Reusable PyQt6 widgets and graph helpers."""
 
-from .buttons import IconButton, IconMenuButton, RightLeftButton, UpDownButton
+from importlib import import_module
+from typing import TYPE_CHECKING
+
+from .buttons import (
+    AddButton, BrowseButton, ClearButton, ConfirmButton, DeleteButton, DuplicateButton,
+    IconButton, IconMenuButton, OnOffButton, RemoveButton, RightLeftButton, UpDownButton,
+)
 from .combo_boxes import AutoWidthComboBox, HistoryComboBox, SearchableComboBox
-from .file_inputs import DirectoryLineEdit
-from .graph import BaseFigureWidget, FigureSettings
+from .file_inputs import DirectoryLineEdit, FileLineEdit
 from .line_edits import Condition, RegexLineEdit, StringFilterLineEdit
 from .list_widgets import DynamicRowListWidget, EditableStringListWidget
+from .multi_select import MultiSelectComboBox
 from .pill_selector import FlowLayout, PillButton, PillSelector
+from .rating import StarRatingWidget
 from .resources import available_stylesheets, load_stylesheet, load_stylesheets, resource_path, stylesheet_path
-from .scatter import ScatterFigureWidget, ScatterPointPayload
-from .sliders import HorizontalSlider
+from .sliders import FloatSlider, HorizontalSlider, RangeSlider
+from .theme import apply_theme, restore_theme
+
+if TYPE_CHECKING:
+    from .figure_controls import FigureSettingsPanel
+    from .graph import BaseFigureWidget, FigureSettings
+    from .scatter import ScatterFigureWidget, ScatterPointPayload
+
+
+_PLOT_EXPORTS = {
+    "BaseFigureWidget": ".graph",
+    "FigureSettings": ".graph",
+    "FigureSettingsPanel": ".figure_controls",
+    "ScatterFigureWidget": ".scatter",
+    "ScatterPointPayload": ".scatter",
+}
+
+
+def __getattr__(name: str):
+    """Keep NumPy and pyqtgraph out of applications that only use form controls."""
+    if name not in _PLOT_EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(_PLOT_EXPORTS[name], __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_PLOT_EXPORTS))
+
 
 __all__ = [
+    "AddButton",
     "AutoWidthComboBox",
     "BaseFigureWidget",
+    "BrowseButton",
+    "ClearButton",
     "Condition",
+    "ConfirmButton",
+    "DeleteButton",
     "DirectoryLineEdit",
+    "DuplicateButton",
     "DynamicRowListWidget",
     "EditableStringListWidget",
     "FigureSettings",
+    "FigureSettingsPanel",
+    "FileLineEdit",
+    "FloatSlider",
     "FlowLayout",
     "HistoryComboBox",
     "HorizontalSlider",
     "IconButton",
     "IconMenuButton",
+    "MultiSelectComboBox",
+    "OnOffButton",
     "PillButton",
     "PillSelector",
+    "RangeSlider",
     "RegexLineEdit",
+    "RemoveButton",
     "RightLeftButton",
     "ScatterFigureWidget",
     "ScatterPointPayload",
     "SearchableComboBox",
+    "StarRatingWidget",
     "StringFilterLineEdit",
     "UpDownButton",
+    "apply_theme",
     "available_stylesheets",
     "load_stylesheet",
     "load_stylesheets",
     "resource_path",
+    "restore_theme",
     "stylesheet_path",
 ]

@@ -11,12 +11,16 @@ from PyQt6.QtTest import QSignalSpy, QTest
 from pyqt_widget_kit import (
     DynamicRowListWidget,
     EditableStringListWidget,
+    FileLineEdit,
     HistoryComboBox,
+    IconButton,
     PillButton,
     PillSelector,
     RegexLineEdit,
     SearchableComboBox,
     StringFilterLineEdit,
+    load_stylesheets,
+    resource_path,
 )
 
 
@@ -138,10 +142,51 @@ def test_regex_checks_combined_pattern_before_notifying_listeners():
     field.setForcedInvalid(True, "Unavailable")
     assert field.isInvalid() and field.property("invalid")
     assert field.lineEdit().accessibleDescription() == "Unavailable"
-    assert not field.findChild(QtWidgets.QLabel).isHidden()
+    warning = field.findChild(IconButton, "kitInputError")
+    assert not warning.isHidden()
+    assert warning.toolTip() == warning.accessibleName() == "Unavailable"
     field.setForcedInvalid(False)
     assert field.isValid() and not field.property("invalid")
-    assert field.findChild(QtWidgets.QLabel).isHidden()
+    assert warning.isHidden()
+
+
+@pytest.mark.parametrize("factory,invalid", [
+    (lambda: FileLineEdit(extensions="csv"), "data.png"),
+    (RegexLineEdit, "["),
+    (StringFilterLineEdit, "count>="),
+])
+def test_invalid_input_shows_clickable_diamond(factory, invalid, monkeypatch):
+    field = factory()
+    warning = field.findChild(IconButton, "kitInputError")
+    assert warning.isHidden()
+    field.setText(invalid)
+    assert not warning.isHidden()
+    expected = QtGui.QIcon(resource_path("svg/diamond-exclamation.svg"))
+    assert not expected.isNull()
+    size = warning.iconSize()
+    assert warning.icon().pixmap(size).mask().toImage() == expected.pixmap(size).mask().toImage()
+    shown = []
+    monkeypatch.setattr(QtWidgets.QToolTip, "showText", lambda pos, text, widget: shown.append(text))
+    warning.click()
+    assert shown == [warning.toolTip()] and shown[0]
+    assert field.text() == invalid
+    field.setText("")
+    assert warning.isHidden()
+
+
+def test_diamond_does_not_constrain_large_text(qapp):
+    field = RegexLineEdit()
+    field.setStyleSheet(load_stylesheets())
+    editor = field.lineEdit()
+    font = editor.font()
+    font.setPointSize(20)
+    editor.setFont(font)
+    field.setText("[invalid")
+    field.resize(400, 22)
+    field.show()
+    qapp.processEvents()
+    assert editor.height() >= editor.minimumSizeHint().height()
+    field.close()
 
 
 @pytest.mark.parametrize("keyboard", [True, False])

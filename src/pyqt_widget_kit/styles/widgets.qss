@@ -1,63 +1,100 @@
-QWidget[pyqtWidgetKitRole="base-figure-plot"] {
+BaseFigureWidget QWidget[pyqtWidgetKitRole="base-figure-plot"] {
     border: none;
     background: transparent;
 }
 
-QWidget#BaseFigureWidgetHoverToolbar {
+BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar {
     background-color: palette(window);
-    border: 1px solid palette(mid);
-    border-radius: 6px;
+    border: $border solid palette(mid);
+    border-radius: $radius;
 }
 
-QWidget#BaseFigureWidgetHoverToolbar QPushButton {
+InputFrame, MultiSelectComboBox, PillSelector, _NumericSlider, _ListRow, _ListRow QWidget#widgets_container {
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+}
+
+InputFrame QLineEdit QLabel {
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+}
+
+InputFrame[invalid="true"] QLineEdit {
+    border-color: $error;
+}
+
+InputFrame IconButton, _ListRow IconButton, BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: $small;
+    padding: 0;
+    margin: 0;
+}
+
+InputFrame IconButton:checked, BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton:checked {
+    border-color: palette(highlight);
+}
+
+InputFrame IconButton:hover, InputFrame IconButton:focus,
+_ListRow IconButton:hover, _ListRow IconButton:focus,
+BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton:hover,
+BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton:focus {
+    border-color: palette(highlight);
+    background: palette(alternate-base);
+}
+
+InputFrame IconButton:pressed, _ListRow IconButton:pressed,
+BaseFigureWidget QWidget#BaseFigureWidgetHoverToolbar IconButton:pressed {
+    background: palette(mid);
+}
+
+InputFrame IconButton#kitInputError, DeleteButton:enabled:!pressed:!checked {
+    color: $error;
+}
+
+InputFrame IconButton:disabled, _ListRow IconButton:disabled {
+    color: $muted;
+    border-color: transparent;
+}
+
+MultiSelectComboBox QFrame#choicePopup {
+    background: palette(base);
+    border: $border solid palette(mid);
+    border-radius: $radius;
     padding: 0;
 }
 
-QWidget#BaseFigureWidgetHoverToolbar QPushButton:checked {
-    background: palette(button);
-    border-color: palette(highlight);
-}
-
-QWidget#BaseFigureWidgetHoverToolbar QPushButton:hover,
-QWidget#BaseFigureWidgetHoverToolbar QPushButton:focus {
-    border: 2px solid palette(highlight);
-}
-
-InputFrame {
-    background: palette(base);
-    border: 1px solid palette(mid);
-    border-radius: 5px;
-    padding: 1px;
-}
-
-InputFrame QLineEdit {
-    background: transparent;
+MultiSelectComboBox QFrame#choicePopup QListWidget {
     border: none;
-    padding: 0 2px;
+    outline: none;
 }
 
-InputFrame[focused="true"] {
+MultiSelectComboBox QFrame#choicePopup QListWidget::item {
+    padding: $small;
+    border: 1px solid transparent;
+    border-radius: $small;
+}
+
+MultiSelectComboBox QFrame#choicePopup QListWidget::item:hover {
+    background: palette(alternate-base);
+}
+
+MultiSelectComboBox QFrame#choicePopup QListWidget::item:focus {
     border-color: palette(highlight);
-}
-
-InputFrame[invalid="true"] {
-    border-color: #db4052;
 }
 
 PillButton {
     background: palette(button);
     color: palette(button-text);
     border: 1px solid palette(mid);
-    border-radius: 12px;
-    padding: 4px 13px;
+    $pill
 }
 
-PillButton:hover {
-    border-color: palette(highlight);
-}
+PillButton:hover { border-color: palette(highlight); }
 
 PillButton:checked {
     background: palette(highlight);
@@ -66,7 +103,6 @@ PillButton:checked {
     font-weight: 600;
 }
 
-PillButton:focus {
-    border: 2px solid palette(button-text);
-    padding: 3px 12px;
-}
+PillButton:focus { border: 1px dashed palette(button-text); }
+PillButton:checked:focus { border-color: palette(highlighted-text); }
+PillButton:disabled { background: palette(alternate-base); color: $muted; }

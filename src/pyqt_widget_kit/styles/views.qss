@@ -1,0 +1,31 @@
+QTableView, QTreeView, QListView {
+    border: $border solid palette(mid);
+    background: palette(base);
+    alternate-background-color: palette(alternate-base);
+    color: palette(text);
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+    gridline-color: palette(mid);
+    border-radius: $radius;
+}
+QTableView:focus, QTreeView:focus, QListView:focus { border-color: palette(highlight); }
+QTableView:disabled, QTreeView:disabled, QListView:disabled { color: $muted; }
+QTableView::item:hover:!selected, QTreeView::item:hover:!selected, QListView::item:hover:!selected {
+    background: palette(alternate-base);
+}
+QTreeView::item, .QListWidget::item, QComboBox QAbstractItemView::item {
+    padding: $small;
+}
+QHeaderView, QHeaderView::section, QTableCornerButton::section {
+    background: palette(button);
+    color: palette(button-text);
+    border: none;
+}
+QHeaderView::section {
+    padding: $small $gap;
+    border-right: $border solid palette(mid);
+    border-bottom: $border solid palette(mid);
+}
+QHeaderView::section:checked, QHeaderView::section:hover { background: palette(alternate-base); }
+QHeaderView::down-arrow { image: url("$icons/chevron-down.svg"); }
+QHeaderView::up-arrow { image: url("$icons/chevron-up.svg"); }
