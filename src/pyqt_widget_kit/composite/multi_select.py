@@ -134,8 +134,10 @@ class MultiSelectComboBox(QtWidgets.QWidget):
         self._all = Button("Select all")
         self._clear = ClearButton(text="Clear")
         done = ConfirmButton(text="Done", variant="primary")
-        self._all.clicked.connect(lambda: self._check_results(True))
-        self._clear.clicked.connect(lambda: self._check_results(False))
+        # Bound slots let Qt dispose of the pill area with its owner, even
+        # when a layout request is still queued after clearing the selection.
+        self._all.clicked.connect(self._select_matches)
+        self._clear.clicked.connect(self._clear_matches)
         done.clicked.connect(self.hidePopup)
         equalize_widths(self._all, self._clear, done)
         actions.addStretch()
@@ -209,10 +211,14 @@ class MultiSelectComboBox(QtWidgets.QWidget):
     def _toggle(self, item: QtWidgets.QListWidgetItem) -> None:
         self.setSelectedItems(set(self._selected) ^ {item.text()})
 
-    def _check_results(self, checked: bool) -> None:
-        matches = {name for name, item in self._options.items() if not item.isHidden()}
-        selected = set(self._selected)
-        self.setSelectedItems(selected | matches if checked else selected - matches)
+    def _matches(self) -> set[str]:
+        return {name for name, item in self._options.items() if not item.isHidden()}
+
+    def _select_matches(self) -> None:
+        self.setSelectedItems(set(self._selected) | self._matches())
+
+    def _clear_matches(self) -> None:
+        self.setSelectedItems(set(self._selected) - self._matches())
 
     def _filter(self, text: str) -> None:
         query = text.strip().casefold()

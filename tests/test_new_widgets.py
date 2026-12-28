@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import weakref
 from pathlib import Path
 
 import pytest
@@ -217,6 +218,21 @@ def test_multi_select_filters_preserve_hidden_choices(qapp):
     box.clear()
     assert box.count() == 0 and not box.selectedItems()
     box.close()
+
+
+def test_closed_multi_select_releases_pending_pill_layout(qapp):
+    box = MultiSelectComboBox(items=["One", "Two"])
+    box.show()
+    box.selectAll()
+    qapp.processEvents()
+    box.clearSelection()
+    box.close()
+
+    # A pending layout request must not outlive the last reference to the box.
+    owner = weakref.ref(box)
+    del box
+    assert owner() is None
+    qapp.processEvents()
 
 
 def test_multi_select_click_indicator_and_label_once_each(qapp):

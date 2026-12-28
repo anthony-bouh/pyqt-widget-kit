@@ -35,6 +35,11 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - `OnOffButton` now defaults to a 16 px track in Dense mode, matching Native.
   Pass `button_size="control"` to keep the track aligned with button height.
 
+### Fixed
+
+- Closing a `MultiSelectComboBox` after clearing its selection could leave
+  a pending layout update that crashed Qt when the next widget opened.
+
 ## [4.1.0] - 2026-12-27
 
 ### Added
