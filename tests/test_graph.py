@@ -12,9 +12,9 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 import pyqtgraph as pg
 
-import pyqt_widget_kit.graph as graph_module
+import pyqt_widget_kit.composite.graph as graph_module
 from pyqt_widget_kit import FigureSettingsPanel
-from pyqt_widget_kit.graph import BaseFigureWidget
+from pyqt_widget_kit.composite.graph import BaseFigureWidget
 
 
 class FakeHDF5Dataset:

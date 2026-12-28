@@ -10,7 +10,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 
-from pyqt_widget_kit.scatter import ScatterFigureWidget
+from pyqt_widget_kit.composite.scatter import ScatterFigureWidget
 
 
 @pytest.fixture(scope="module")

@@ -9,9 +9,10 @@ from PyQt6.QtCore import QEvent, QStringListModel, Qt, QTimer, pyqtSignal
 
 from ._input_frame import InputFrame
 from ._validation import file_error, normalize_extensions
-from .buttons import BrowseButton, ClearButton
-from .resources import _source_icon, resource_path
-from .theme import INLINE_SPACING, _icon_size
+from ..controls.buttons import BrowseButton, ClearButton
+from ..resources import _source_icon, resource_path
+from ..design.metrics import INLINE_SPACING
+from ..design.density import _icon_size
 
 
 class _FileIcon(QtWidgets.QLabel):

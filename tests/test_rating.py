@@ -10,7 +10,7 @@ from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 
-from pyqt_widget_kit import DynamicRowListWidget, StarRatingWidget, apply_theme, restore_theme, widgets
+from pyqt_widget_kit import DynamicRowListWidget, StarRatingWidget, apply_theme, restore_theme, controls
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -34,7 +34,7 @@ def center(widget, column):
 
 
 def test_default_and_custom_star_counts():
-    assert widgets.StarRatingWidget is StarRatingWidget
+    assert controls.StarRatingWidget is StarRatingWidget
     default = StarRatingWidget()
     assert (default.minimum(), default.maximum(), default.value()) == (0, 5, 0)
     parent = QtWidgets.QWidget()

@@ -7,6 +7,34 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-28
+
+### Breaking changes in 5.0
+
+- The old flat widget modules, including `pyqt_widget_kit.widgets`, have
+  been removed. Replace `from pyqt_widget_kit.buttons import Button` with
+  `from pyqt_widget_kit import Button`. All 4.1 public names remain available
+  at the package root.
+- You can also import from `pyqt_widget_kit.design`, `pyqt_widget_kit.controls`,
+  `pyqt_widget_kit.composite` and `pyqt_widget_kit.layouts`. For example,
+  `Label` moved from `layouts` to `design`.
+
+### Added
+
+- Named Teal, Blue and Plum accents follow system appearance changes.
+  Application stylesheets can share the kit's color and spacing tokens.
+- Standard text, numeric and combo inputs support validation feedback.
+  Spin boxes and combos can leave the mouse wheel to a scrolling form.
+- Grid and flow layouts follow density changes. The design guide shows
+  measured control heights and the current spacing and accent.
+
+### Changed
+
+- Composite inputs, list actions, graph tools and numeric fields use the
+  same controls and sizing profiles as standalone forms.
+- `OnOffButton` now defaults to a 16 px track in Dense mode, matching Native.
+  Pass `button_size="control"` to keep the track aligned with button height.
+
 ## [4.1.0] - 2026-12-27
 
 ### Added
@@ -221,7 +249,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.0.0
 [4.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.1.0
 [4.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.0.0
 [3.0.5]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v3.0.5

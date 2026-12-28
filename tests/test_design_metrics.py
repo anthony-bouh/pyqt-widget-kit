@@ -47,10 +47,11 @@ def test_mixed_form_tracks_density_and_restores_defaults(app, style):
     tool.setIcon(icon.icon())
     query = kit.RegexLineEdit(clear_button=True)
     query.setText("record")
+    switch = kit.OnOffButton("Enable")
     controls = [
         QtWidgets.QPushButton("Cancel"), tool, icon, kit.ConfirmButton("Apply"), kit.AddButton(),
         kit.IconButton("svg/check.svg", text="Confirm", button_size=None), kit.Button("Back"),
-        kit.PillButton("Active"), kit.OnOffButton("Enable"), kit.StarRatingWidget(),
+        kit.PillButton("Active"), switch, kit.StarRatingWidget(),
         QtWidgets.QLineEdit(), QtWidgets.QComboBox(), QtWidgets.QSpinBox(), QtWidgets.QDoubleSpinBox(),
         QtWidgets.QDateEdit(), kit.SearchableComboBox(), kit.FileLineEdit(), kit.DirectoryLineEdit(),
         kit.StringFilterLineEdit(), query, kit.MultiSelectComboBox(), kit.FloatSlider(),
@@ -71,7 +72,8 @@ def test_mixed_form_tracks_density_and_restores_defaults(app, style):
                 assert metrics == kit.design_metrics(density)
                 assert metrics.control_height == target
                 for widget in controls:
-                    assert widget.height() == target, (density, type(widget).__name__, widget.height())
+                    expected = 16 if widget is switch and density == "dense" else target
+                    assert widget.height() == expected, (density, type(widget).__name__, widget.height())
                 assert icon.width() == icon.height() == icon.sizeHint().height()
                 assert icon.iconSize().width() == metrics.icon_size
                 assert explicit.size() == QtCore.QSize(19, 19)
@@ -98,19 +100,25 @@ def test_room_for_larger_fonts(app):
         for field in (kit.Button("Next"), kit.AddButton(), kit.AddButton("Add"), kit.FileLineEdit(),
                       QtWidgets.QLineEdit(), QtWidgets.QSpinBox(), kit.OnOffButton(), kit.StarRatingWidget()):
             field.ensurePolished()
-            assert field.sizeHint().height() >= metrics.control_height
-            assert field.sizeHint().height() >= field.fontMetrics().height() + 4
+            if density == "dense" and isinstance(field, kit.OnOffButton):
+                assert field.sizeHint().height() == 16
+            else:
+                assert field.sizeHint().height() >= metrics.control_height
+                assert field.sizeHint().height() >= field.fontMetrics().height() + 4
             if isinstance(field, kit.Button):
                 assert field.sizeHint().height() == metrics.height_for(field)
             field.deleteLater()
 
 
-def test_fractional_font_metrics_match_qt_button_height(app):
-    kit.apply_theme(app, density="dense")
+@pytest.mark.parametrize("density", ["dense", "compact"])
+def test_fractional_font_metrics_match_qt_button_height(app, density):
+    kit.apply_theme(app, density=density)
     font = QtGui.QFont("Arial")
     font.setHintingPreference(QtGui.QFont.HintingPreference.PreferNoHinting)
     reference = QtWidgets.QPushButton("Next")
-    controls = (kit.AddButton(), kit.OnOffButton(), kit.StarRatingWidget())
+    controls = [kit.AddButton(), kit.StarRatingWidget()]
+    if density == "compact":
+        controls.append(kit.OnOffButton())
     for pixels in (16, 18, 19, 25, 30):
         font.setPixelSize(pixels)
         for widget in (reference, *controls):

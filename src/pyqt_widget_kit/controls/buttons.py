@@ -7,8 +7,11 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSize
 from PyQt6.QtGui import QIcon
 
-from .resources import _source_icon, _tinted_pixmap
-from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, _density, _error_color, _icon_size, design_metrics
+from ..design.colors import _error_color
+from ..design.density import _density, _icon_size, design_metrics
+from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, NATIVE_SWITCH_HEIGHT
+from ..design.variants import ButtonVariant, set_button_variant
+from ..resources import _source_icon, _tinted_pixmap
 
 
 class _SymbolicIconEngine(QtGui.QIconEngine):
@@ -46,17 +49,8 @@ class _SymbolicIconEngine(QtGui.QIconEngine):
         return _tinted_pixmap(self.source, size, color, mode, state)
 
 
-ButtonVariant = Literal["default", "primary", "danger", "flat", "subtle"]
 _ButtonSize = int | None | Literal["auto"]
-
-
-def _set_variant(button: QtWidgets.QPushButton, variant: ButtonVariant) -> None:
-    if variant not in ("default", "primary", "danger", "flat", "subtle"):
-        raise ValueError(f"Unknown button variant {variant!r}")
-    button.setProperty("variant", variant)
-    if variant == "flat":
-        button.setFlat(True)
-        button.setAttribute(QtCore.Qt.WidgetAttribute.WA_Hover)
+_SwitchSize = int | None | Literal["control"]
 
 
 class Button(QtWidgets.QPushButton):
@@ -64,7 +58,7 @@ class Button(QtWidgets.QPushButton):
 
     def __init__(self, *args, variant: ButtonVariant = "default", **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        _set_variant(self, variant)
+        set_button_variant(self, variant)
 
 
 class IconButton(QtWidgets.QPushButton):
@@ -85,7 +79,7 @@ class IconButton(QtWidgets.QPushButton):
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
-        _set_variant(self, variant)
+        set_button_variant(self, variant)
         self._icon_palette = self.palette()
         self._symbolic = symbolic
         self._flat_variant = variant == "flat"
@@ -305,8 +299,9 @@ class ConfirmButton(_ActionButton):
 class OnOffButton(_ActionButton):
     """A sliding switch with an optional label and Qt's checked-state signals.
 
-    The track is 16 px high in native mode and matches a push button in
-    other modes. Set button_size to override the track height.
+    The track is 16 px high in native and dense modes and matches a push
+    button in other modes. Use button_size="control" to always match a button
+    or supply a height in logical pixels for a fixed track.
     Supplying a custom icon requests a checkable icon button instead.
     """
 
@@ -316,14 +311,15 @@ class OnOffButton(_ActionButton):
 
     def __init__(
         self, *args, checked: bool = False, icon: str | Path | QIcon | None = None,
-        button_size: int | None = None, **kwargs,
+        button_size: _SwitchSize = None, **kwargs,
     ) -> None:
         # Keep explicit icon overrides as regular checkable icon buttons.
         self._icons = None
-        self._switch_height = button_size
-        size = (button_size or "auto") if icon is not None else None
-        super().__init__(*args, icon=icon, button_size=size, **kwargs)
+        self._switch_height = self._validate_height(button_size)
+        size = button_size if isinstance(button_size, int) else "auto"
+        super().__init__(*args, icon=icon, button_size=size if icon is not None else None, **kwargs)
         if icon is None:
+            self.setProperty("pyqtWidgetKitRole", "switch")
             self._icons = (self.icon(), self._button_icon("svg/toggle-on.svg"))
             self._slide = QtCore.QVariantAnimation(self)
             self._slide.setStartValue(0.0)
@@ -339,21 +335,35 @@ class OnOffButton(_ActionButton):
         self.toggled.connect(self.switch)
         self.setChecked(checked)
 
-    def setSwitchHeight(self, height: int | None) -> None:
-        """Set the track height in logical pixels. None restores automatic sizing."""
+    @staticmethod
+    def _validate_height(height: _SwitchSize) -> _SwitchSize:
+        if height is None or height == "control" or (isinstance(height, int) and height > 0):
+            return height
+        raise ValueError('Switch height must be a positive integer, "control" or None')
+
+    def setSwitchHeight(self, height: _SwitchSize) -> None:
+        """Set a pixel height or "control". None restores the density default."""
         if self._icons is not None and height != self._switch_height:
-            self._switch_height = height
+            self._switch_height = self._validate_height(height)
             self.updateGeometry()
             self.update()
 
-    def _track_size(self, height: int) -> QSize:
+    def _track_height(self, control_height: int) -> int:
+        if self._switch_height == "control":
+            return control_height
         if self._switch_height is not None:
-            height = self._switch_height
-        elif not self._auto_icon_size:
-            height = self.iconSize().height()
-        elif _density() == "native":
-            height = 16
-        height = max(1, height)
+            return self._switch_height
+        if not self._auto_icon_size:
+            return self.iconSize().height()
+        if _density() == "native":
+            return NATIVE_SWITCH_HEIGHT
+        metrics = design_metrics()
+        if metrics is not None and metrics.switch_height is not None:
+            return metrics.switch_height
+        return control_height
+
+    def _track_size(self, control_height: int) -> QSize:
+        height = max(1, self._track_height(control_height))
         return QSize(round(height * 36 / 16), height)
 
     def sizeHint(self) -> QSize:
@@ -485,13 +495,13 @@ class IconMenuButton(IconButton):
 class UpDownButton(IconButton):
     """A toggle button that switches between up and down states with corresponding icons and tooltips."""
     switch = QtCore.pyqtSignal(bool)  # Emitted with True for down, False for up
-    
+
     def __init__(self, *args, **kwargs) -> None:
         super().__init__("svg/arrow-small-up.svg", "Up", *args, **kwargs)
         self.setCheckable(True)
         self.setChecked(False)
         self.toggled.connect(self._on_toggled)
-        
+
     def _on_toggled(self, checked: bool) -> None:
         self.setIcon(self._button_icon("svg/arrow-small-down.svg" if checked else "svg/arrow-small-up.svg"))
         self.setToolTip('Down' if checked else 'Up')

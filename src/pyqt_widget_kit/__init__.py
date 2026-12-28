@@ -1,105 +1,58 @@
-"""Reusable PyQt6 widgets and graph helpers."""
-
-from importlib import import_module
+"""PyQt Widget Kit public controls, design system, layouts and composite widgets."""
 from typing import TYPE_CHECKING
 
-from .button_groups import equalize_widths
-from .buttons import (
-    AddButton, BrowseButton, Button, ClearButton, ConfirmButton, DeleteButton, DuplicateButton,
-    IconButton, IconMenuButton, OnOffButton, RemoveButton, RightLeftButton, UpDownButton,
+from . import composite
+from .design import (
+    ACCENTS, ButtonVariant, DEFAULT_ACCENT, DENSITIES, Density, DesignMetrics, Label, LabelVariant,
+    THEMES, Theme, accent_color, design_metrics,
 )
-from .combo_boxes import AutoWidthComboBox, HistoryComboBox, SearchableComboBox
-from .file_inputs import DirectoryLineEdit, FileLineEdit
-from .layouts import FormLayout, HBoxLayout, Label, VBoxLayout
-from .line_edits import Condition, RegexLineEdit, StringFilterLineEdit
-from .list_widgets import DynamicRowListWidget, EditableStringListWidget
-from .multi_select import MultiSelectComboBox
-from .pill_selector import FlowLayout, PillButton, PillSelector
-from .rating import StarRatingWidget
+from .controls import (
+    AddButton, AutoWidthComboBox, BrowseButton, Button, CheckBox, ClearButton, ComboBox, ConfirmButton,
+    DeleteButton, DoubleSpinBox, DuplicateButton, HistoryComboBox, IconButton, IconMenuButton, LineEdit,
+    HorizontalSlider, OnOffButton, PillButton, PlainTextEdit, RemoveButton, RightLeftButton, SearchableComboBox, SpinBox,
+    StarRatingWidget, TextEdit, UpDownButton, set_invalid,
+)
+from .layouts import (
+    FlowLayout, FormLayout, GridLayout, HBoxLayout, VBoxLayout, equalize_widths,
+)
+from .composite import (
+    Condition, DirectoryLineEdit, DynamicRowListWidget, EditableStringListWidget, FileLineEdit,
+    FloatSlider, MultiSelectComboBox, PillSelector, RangeSlider,
+    RegexLineEdit, StringFilterLineEdit,
+)
 from .resources import available_stylesheets, load_stylesheet, load_stylesheets, resource_path, stylesheet_path
-from .sliders import FloatSlider, HorizontalSlider, RangeSlider
+from .theme import apply_theme, restore_theme
 from .values import ValueAdapter, value_adapter
-from .theme import DesignMetrics, apply_theme, design_metrics, restore_theme
 
 if TYPE_CHECKING:
-    from .figure_controls import FigureSettingsPanel
-    from .graph import BaseFigureWidget, FigureSettings
-    from .scatter import ScatterFigureWidget, ScatterPointPayload
-
-
-_PLOT_EXPORTS = {
-    "BaseFigureWidget": ".graph",
-    "FigureSettings": ".graph",
-    "FigureSettingsPanel": ".figure_controls",
-    "ScatterFigureWidget": ".scatter",
-    "ScatterPointPayload": ".scatter",
-}
+    from .composite import BaseFigureWidget, FigureSettings, FigureSettingsPanel, ScatterFigureWidget, ScatterPointPayload
 
 
 def __getattr__(name: str):
-    """Keep NumPy and pyqtgraph out of applications that only use form controls."""
-    if name not in _PLOT_EXPORTS:
+    """Load pyqtgraph only for applications which actually use plots."""
+    if name not in composite._PLOT_EXPORTS:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(import_module(_PLOT_EXPORTS[name], __name__), name)
+    value = getattr(composite, name)
     globals()[name] = value
     return value
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()) | set(_PLOT_EXPORTS))
+    return sorted(set(globals()) | set(__all__))
 
 
 __all__ = [
-    "AddButton",
-    "AutoWidthComboBox",
-    "BaseFigureWidget",
-    "BrowseButton",
-    "Button",
-    "ClearButton",
-    "Condition",
-    "ConfirmButton",
-    "DeleteButton",
-    "DesignMetrics",
-    "DirectoryLineEdit",
-    "DuplicateButton",
-    "DynamicRowListWidget",
-    "EditableStringListWidget",
-    "FigureSettings",
-    "FigureSettingsPanel",
-    "FileLineEdit",
-    "FloatSlider",
-    "FlowLayout",
-    "FormLayout",
-    "HBoxLayout",
-    "HistoryComboBox",
-    "HorizontalSlider",
-    "IconButton",
-    "IconMenuButton",
-    "Label",
-    "MultiSelectComboBox",
-    "OnOffButton",
-    "PillButton",
-    "PillSelector",
-    "RangeSlider",
-    "RegexLineEdit",
-    "RemoveButton",
-    "RightLeftButton",
-    "ScatterFigureWidget",
-    "ScatterPointPayload",
-    "SearchableComboBox",
-    "StarRatingWidget",
-    "StringFilterLineEdit",
-    "UpDownButton",
-    "VBoxLayout",
-    "ValueAdapter",
-    "apply_theme",
-    "available_stylesheets",
-    "design_metrics",
-    "equalize_widths",
-    "load_stylesheet",
-    "load_stylesheets",
-    "resource_path",
-    "restore_theme",
-    "stylesheet_path",
-    "value_adapter",
+    "ACCENTS", "AddButton", "AutoWidthComboBox", "BaseFigureWidget", "BrowseButton", "Button",
+    "ButtonVariant", "CheckBox", "ClearButton", "ComboBox", "Condition", "ConfirmButton",
+    "DEFAULT_ACCENT", "DENSITIES", "DeleteButton", "Density", "DesignMetrics", "DirectoryLineEdit",
+    "DoubleSpinBox", "DuplicateButton", "DynamicRowListWidget", "EditableStringListWidget",
+    "FigureSettings", "FigureSettingsPanel", "FileLineEdit", "FloatSlider", "FlowLayout", "FormLayout",
+    "GridLayout", "HBoxLayout", "HistoryComboBox", "HorizontalSlider", "IconButton", "IconMenuButton", "Label",
+    "LabelVariant", "LineEdit", "MultiSelectComboBox", "OnOffButton", "PillButton", "PillSelector",
+    "PlainTextEdit", "RangeSlider", "RegexLineEdit", "RemoveButton", "RightLeftButton",
+    "ScatterFigureWidget", "ScatterPointPayload", "SearchableComboBox", "SpinBox", "StarRatingWidget",
+    "StringFilterLineEdit", "THEMES", "TextEdit", "Theme", "UpDownButton", "VBoxLayout", "ValueAdapter",
+    "accent_color", "apply_theme", "available_stylesheets", "design_metrics", "equalize_widths",
+    "load_stylesheet", "load_stylesheets", "resource_path", "restore_theme", "set_invalid",
+    "stylesheet_path", "value_adapter",
 ]

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from PyQt6 import QtCore, QtWidgets
 
+from ..controls.combo_boxes import ComboBox
+from ..controls.inputs import CheckBox, SpinBox
+from ..design.density import _layout_spacing
+from ..design.typography import Label
+from ..layouts import FlowLayout
 from .graph import BaseFigureWidget
-from .pill_selector import FlowLayout
-from .theme import _layout_spacing
 
 
 class FigureSettingsPanel(QtWidgets.QWidget):
@@ -19,16 +22,16 @@ class FigureSettingsPanel(QtWidgets.QWidget):
         super().__init__(parent)
         self.figure = figure
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
-        self.mode_combo = QtWidgets.QComboBox()
+        self.mode_combo = ComboBox()
         for text, value in (("Lines", "lines"), ("Markers", "markers"), ("Both", "lines+markers")):
             self.mode_combo.addItem(text, value)
-        self.line_width_spin = QtWidgets.QSpinBox()
-        self.marker_size_spin = QtWidgets.QSpinBox()
-        self.legend_check = QtWidgets.QCheckBox("Legend")
+        self.line_width_spin = SpinBox()
+        self.marker_size_spin = SpinBox()
+        self.legend_check = CheckBox("Legend")
         self.legend_check.setEnabled(figure.legend is not None)
-        self.grid_x_check = QtWidgets.QCheckBox("Grid X")
-        self.grid_y_check = QtWidgets.QCheckBox("Grid Y")
-        self.crosshair_check = QtWidgets.QCheckBox("Crosshair")
+        self.grid_x_check = CheckBox("Grid X")
+        self.grid_y_check = CheckBox("Grid Y")
+        self.crosshair_check = CheckBox("Crosshair")
         self._switches = {
             "show_legend": self.legend_check, "show_grid_x": self.grid_x_check,
             "show_grid_y": self.grid_y_check, "crosshair": self.crosshair_check,
@@ -43,7 +46,9 @@ class FigureSettingsPanel(QtWidgets.QWidget):
             pair = QtWidgets.QWidget()
             row = QtWidgets.QHBoxLayout(pair)
             row.setContentsMargins(0, 0, 0, 0)
-            row.addWidget(QtWidgets.QLabel(label))
+            caption = Label(label)
+            caption.setBuddy(field)
+            row.addWidget(caption)
             if vertical:
                 row.addStretch()
             field.setAccessibleName(label)

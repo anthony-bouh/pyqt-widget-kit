@@ -6,7 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtCore, QtWidgets
 
-from pyqt_widget_kit import Button, Label, RegexLineEdit, design_metrics
+from pyqt_widget_kit import ACCENTS, Button, Label, RegexLineEdit, accent_color, design_metrics
 from pyqt_widget_kit.gallery import WidgetGallery, _HeightLabel
 
 
@@ -32,7 +32,14 @@ def test_design_guide_tracks_geometry_and_sample_state():
             for label in measured:
                 assert label.text() == f"{fields[label.toolTip()].height()} px"
 
-        name = fields["QLineEdit"]
+            summary = page.findChild(Label, "profileSummary")
+            assert f"Height {design_metrics().control_height} px" in summary.text()
+            for accent in ACCENTS:
+                gallery.accent.setCurrentText(accent.title())
+                app.processEvents()
+                assert accent_color(accent, theme.lower()) in summary.text()
+
+        name = fields["LineEdit"]
         pattern = page.findChild(RegexLineEdit)
         error = next(w for w in page.findChildren(Label) if w.property("variant") == "error")
         title = next(w for w in page.findChildren(Label) if w.property("variant") == "title")

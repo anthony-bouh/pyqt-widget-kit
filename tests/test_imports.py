@@ -1,6 +1,16 @@
 from pathlib import Path
 
 
+def test_package_exports_match_their_owners():
+    import pyqt_widget_kit as kit
+    from pyqt_widget_kit import composite, controls, design, layouts
+
+    for package in (design, controls, layouts, composite):
+        for name in package.__all__:
+            assert name in kit.__all__
+            assert getattr(kit, name) is getattr(package, name)
+
+
 def test_public_widgets_import() -> None:
     import pyqt_widget_kit
 

@@ -1,65 +1,9 @@
-"""Font-aware text roles and ordinary Qt layouts with optional density defaults."""
-
+"""Layouts that follow the active density unless the host overrides spacing."""
 from __future__ import annotations
 
-from typing import Literal
+from PyQt6 import QtCore, QtWidgets
 
-from PyQt6 import QtCore, QtGui, QtWidgets
-
-from .theme import _metrics_changed, design_metrics
-
-LabelVariant = Literal["default", "title", "section", "caption", "error"]
-
-
-class Label(QtWidgets.QLabel):
-    """Use a title or section heading, supporting caption, error, or regular text."""
-
-    _heading = False
-
-    def __init__(
-        self, text: str = "", parent: QtWidgets.QWidget | None = None, *, variant: LabelVariant = "default",
-    ) -> None:
-        if variant not in ("default", "title", "section", "caption", "error"):
-            raise ValueError(f"Unknown label variant {variant!r}")
-        super().__init__(text, parent)
-        self.setProperty("variant", variant)
-        self._heading = variant in ("title", "section")
-        if self._heading:
-            if parent is not None:
-                parent.installEventFilter(self)
-            self._size_heading()
-
-    def _size_heading(self) -> None:
-        parent = self.parentWidget()
-        font = parent.font() if parent is not None else QtWidgets.QApplication.font(self)
-        font.setBold(True)
-        if self.property("variant") == "title":
-            if font.pointSizeF() > 0:
-                font.setPointSizeF(font.pointSizeF() * 1.4)
-            else:
-                font.setPixelSize(round(font.pixelSize() * 1.4))
-        self.setFont(font)
-
-    def event(self, event: QtCore.QEvent) -> bool:
-        kind = event.type()
-        if self._heading and kind in (
-            QtCore.QEvent.Type.ParentAboutToChange, QtCore.QEvent.Type.ParentChange, QtCore.QEvent.Type.ApplicationFontChange,
-        ):
-            parent = self.parentWidget()
-            if kind == QtCore.QEvent.Type.ParentAboutToChange:
-                if parent is not None:
-                    parent.removeEventFilter(self)
-            else:
-                if kind == QtCore.QEvent.Type.ParentChange and parent is not None:
-                    parent.installEventFilter(self)
-                self._size_heading()
-        return super().event(event)
-
-    def eventFilter(self, source: QtCore.QObject, event: QtCore.QEvent) -> bool:
-        # Qt can skip FontChange on a child with an explicitly sized font.
-        if event.type() == QtCore.QEvent.Type.FontChange and source is self.parentWidget():
-            self._size_heading()
-        return super().eventFilter(source, event)
+from ..design.density import _metrics_changed, design_metrics
 
 
 class _LayoutDefaults:
@@ -121,8 +65,8 @@ class HBoxLayout(_LayoutDefaults, QtWidgets.QHBoxLayout):
     """Horizontal layout. Use sections=True for the gap between groups of controls."""
 
 
-class FormLayout(_LayoutDefaults, QtWidgets.QFormLayout):
-    """Label and field pairs. Set either Qt spacing independently to override it."""
+class _AxisSpacing(_LayoutDefaults):
+    """Track independent host overrides in grid and form layouts."""
 
     _custom_horizontal = False
     _custom_vertical = False
@@ -140,3 +84,11 @@ class FormLayout(_LayoutDefaults, QtWidgets.QFormLayout):
             super().setHorizontalSpacing(spacing)
         if not self._custom_vertical:
             super().setVerticalSpacing(spacing)
+
+
+class FormLayout(_AxisSpacing, QtWidgets.QFormLayout):
+    """Label and field pairs with density-aware row and column spacing."""
+
+
+class GridLayout(_AxisSpacing, QtWidgets.QGridLayout):
+    """A grid that respects explicit horizontal and vertical spacing."""

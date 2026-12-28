@@ -9,7 +9,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6 import QtCore, QtWidgets
 
 from pyqt_widget_kit import apply_theme, design_metrics, restore_theme
-from pyqt_widget_kit.layouts import FormLayout, HBoxLayout, Label, VBoxLayout
+from pyqt_widget_kit.design import Label
+from pyqt_widget_kit.layouts import FlowLayout, FormLayout, GridLayout, HBoxLayout, VBoxLayout
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def app():
     restore_theme(app)
 
 
-@pytest.mark.parametrize("layout_type", [VBoxLayout, HBoxLayout, FormLayout])
+@pytest.mark.parametrize("layout_type", [VBoxLayout, HBoxLayout, FormLayout, GridLayout])
 def test_existing_layouts_follow_density_and_revert_to_host(app, layout_type):
     host = QtWidgets.QWidget()
     outer = layout_type(host)
@@ -36,6 +37,18 @@ def test_existing_layouts_follow_density_and_revert_to_host(app, layout_type):
             assert outer.spacing() == metrics.spacing
     restore_theme(app)
     assert (outer.contentsMargins(), outer.spacing()) == original
+    host.deleteLater()
+
+
+def test_flow_spacing_follows_profile_unless_overridden(app):
+    host = QtWidgets.QWidget()
+    flow = FlowLayout(host)
+    for density in ("dense", "comfortable", "compact"):
+        apply_theme(app, density=density)
+        assert flow.spacing() == design_metrics().inner_spacing
+    flow.setSpacing(0)
+    apply_theme(app, density="comfortable")
+    assert flow.spacing() == 0
     host.deleteLater()
 
 

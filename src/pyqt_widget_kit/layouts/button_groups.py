@@ -7,7 +7,7 @@ from weakref import WeakKeyDictionary
 from PyQt6 import QtCore, QtWidgets, sip
 from PyQt6.QtCore import QEvent
 
-from .theme import design_metrics
+from ..design.density import design_metrics
 
 
 def _hint(button: QtWidgets.QAbstractButton) -> int:

@@ -7,15 +7,8 @@ import math
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt, pyqtSignal
 
-from .theme import _icon_size, _layout_spacing
-
-
-class HorizontalSlider(QtWidgets.QSlider):
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        if "orientation" not in kwargs and (not args or not isinstance(args[0], Qt.Orientation)):
-            self.setOrientation(Qt.Orientation.Horizontal)
-        self.setTracking(True)
+from ..controls.inputs import DoubleSpinBox
+from ..design.density import _icon_size, _layout_spacing
 
 
 class _Track(QtWidgets.QWidget):
@@ -162,7 +155,7 @@ class _NumericSlider(QtWidgets.QWidget):
     ) -> None:
         super().__init__(parent)
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
-        self._boxes = [QtWidgets.QDoubleSpinBox(self) for _ in range(count)]
+        self._boxes = [DoubleSpinBox(self) for _ in range(count)]
         self.slider = _Track(self)
         self.setFocusProxy(self.slider)
         layout = QtWidgets.QHBoxLayout(self)

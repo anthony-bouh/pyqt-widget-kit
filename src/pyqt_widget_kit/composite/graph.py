@@ -18,8 +18,12 @@ import numpy as np
 from PyQt6 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
-from .buttons import AddButton, ClearButton, IconButton
-from .theme import TOOLBAR_BUTTON_SIZE, TOOLBAR_GAP, TOOLBAR_MARGIN
+from ..controls.buttons import AddButton, ClearButton, IconButton
+from ..controls.combo_boxes import ComboBox
+from ..controls.inputs import LineEdit, SpinBox
+from ..design.density import design_metrics
+from ..design.metrics import TOOLBAR_GAP, TOOLBAR_MARGIN
+from ..layouts import FormLayout, VBoxLayout, equalize_widths
 
 
 class HDF5DatasetLike(Protocol):
@@ -77,38 +81,38 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
         self.setModal(True)
         self.setMinimumWidth(360)
 
-        self.mode_combo = QtWidgets.QComboBox(self)
+        self.mode_combo = ComboBox(self)
         self.mode_combo.addItem("Line", "lines")
         self.mode_combo.addItem("Marker", "markers")
         self.mode_combo.addItem("Line + marker", "lines+markers")
         mode_index = self.mode_combo.findData(settings.get("mode", "lines"))
         self.mode_combo.setCurrentIndex(max(0, mode_index))
 
-        self.marker_size_spin = QtWidgets.QSpinBox(self)
+        self.marker_size_spin = SpinBox(self)
         self.marker_size_spin.setRange(1, 100)
         self.marker_size_spin.setValue(int(settings.get("marker_size", 6)))
 
-        self.line_width_spin = QtWidgets.QSpinBox(self)
+        self.line_width_spin = SpinBox(self)
         self.line_width_spin.setRange(1, 100)
         self.line_width_spin.setValue(int(settings.get("line_width", 1)))
 
-        self.plot_title_edit = QtWidgets.QLineEdit(
+        self.plot_title_edit = LineEdit(
             str(settings.get("plot_title", "")),
             self,
         )
         self.plot_title_edit.setClearButtonEnabled(True)
-        self.x_axis_title_edit = QtWidgets.QLineEdit(
+        self.x_axis_title_edit = LineEdit(
             str(settings.get("x_axis_title", "")),
             self,
         )
         self.x_axis_title_edit.setClearButtonEnabled(True)
-        self.y_axis_title_edit = QtWidgets.QLineEdit(
+        self.y_axis_title_edit = LineEdit(
             str(settings.get("y_axis_title", "")),
             self,
         )
         self.y_axis_title_edit.setClearButtonEnabled(True)
 
-        form = QtWidgets.QFormLayout()
+        form = FormLayout()
         form.addRow("Plot option", self.mode_combo)
         form.addRow("Marker size", self.marker_size_spin)
         form.addRow("Line width", self.line_width_spin)
@@ -123,8 +127,9 @@ class _FigureOptionsDialog(QtWidgets.QDialog):
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        equalize_widths(*buttons.buttons())
 
-        layout = QtWidgets.QVBoxLayout(self)
+        layout = VBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(buttons)
 
@@ -408,7 +413,10 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
         if watched in self._hover_toolbar_watched:
-            if event.type() in (QtCore.QEvent.Type.Enter, QtCore.QEvent.Type.HoverEnter):
+            if watched is self.hover_toolbar and event.type() == QtCore.QEvent.Type.LayoutRequest:
+                # Changing density or font can resize every action without resizing the chart.
+                self._position_hover_toolbar()
+            elif event.type() in (QtCore.QEvent.Type.Enter, QtCore.QEvent.Type.HoverEnter):
                 self._show_hover_toolbar()
             elif event.type() == QtCore.QEvent.Type.FocusIn:
                 if event.reason() in (QtCore.Qt.FocusReason.TabFocusReason, QtCore.Qt.FocusReason.BacktabFocusReason):
@@ -428,8 +436,19 @@ class BaseFigureWidget(QtWidgets.QWidget):
 
     def changeEvent(self, event: QtCore.QEvent) -> None:
         super().changeEvent(event)
-        if event.type() in (QtCore.QEvent.Type.PaletteChange, QtCore.QEvent.Type.FontChange) and hasattr(self, "hover_toolbar"):
+        if not hasattr(self, "hover_toolbar"):
+            return
+        if event.type() in (QtCore.QEvent.Type.PaletteChange, QtCore.QEvent.Type.FontChange):
             self._style_plot()
+        elif event.type() == QtCore.QEvent.Type.StyleChange:
+            self._update_toolbar_spacing()
+
+    def _update_toolbar_spacing(self) -> None:
+        layout = self.hover_toolbar.layout()
+        metrics = design_metrics()
+        inset = metrics.inner_spacing if metrics else TOOLBAR_MARGIN
+        layout.setContentsMargins(*(inset,) * 4)
+        layout.setSpacing(metrics.inner_spacing if metrics else TOOLBAR_GAP)
 
     def _setup_hover_toolbar(self) -> None:
         self.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
@@ -441,11 +460,10 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self.hover_toolbar.setAutoFillBackground(True)
 
         layout = QtWidgets.QHBoxLayout(self.hover_toolbar)
-        layout.setContentsMargins(*(TOOLBAR_MARGIN,) * 4)
-        layout.setSpacing(TOOLBAR_GAP)
+        self._update_toolbar_spacing()
 
         def tool(tooltip: str, icon: str | None = None, kind: type[IconButton] = IconButton) -> IconButton:
-            return kind(icon=icon, tooltip=tooltip, parent=self.hover_toolbar, button_size=TOOLBAR_BUTTON_SIZE)
+            return kind(icon=icon, tooltip=tooltip, parent=self.hover_toolbar)
 
         actions = [
             ("auto_range", tool("Auto range", "svg/fit-page.svg"), self._toolbar_auto_range, False),
@@ -475,7 +493,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._install_hover_toolbar_filter(button)
 
         self.toolbar_buttons["legend"].setEnabled(self.legend is not None)
-        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar, button_size=TOOLBAR_BUTTON_SIZE)
+        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar)
         self._overflow_button.setAccessibleName("More plot actions")
         self._overflow_button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         self._overflow_menu = QtWidgets.QMenu(self._overflow_button)
@@ -529,7 +547,8 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def _position_hover_toolbar(self) -> None:
         if not hasattr(self, "_overflow_button"):
             return
-        margin = 2 * TOOLBAR_MARGIN
+        layout = self.hover_toolbar.layout()
+        margin = 2 * layout.contentsMargins().left()
 
         # Default fallback: widget bottom-right
         chart_right = self.width()
@@ -549,7 +568,6 @@ class BaseFigureWidget(QtWidgets.QWidget):
         except Exception:
             pass
 
-        layout = self.hover_toolbar.layout()
         spacing = layout.spacing()
         slot = self._overflow_button.width() + spacing
         available = min(chart_right, self.width()) - 2 * margin - layout.contentsMargins().left() * 2

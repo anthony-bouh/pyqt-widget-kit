@@ -1,15 +1,5 @@
 """Pill selector widget - flow-layout pill picker with single/multi-selection.
 
-Classes:
-    FlowLayout      QLayout subclass that wraps items to the next line when the
-                    available width is exhausted. Works like CSS ``flex-wrap``.
-
-    PillButton      Checkable QPushButton representing one pill. Sets a
-                    ``selected`` dynamic property so QSS rules can target it.
-
-    PillSelector    Composite QWidget that holds a collection of PillButtons
-                    arranged with FlowLayout.
-
 Usage example::
 
     selector = PillSelector()
@@ -25,131 +15,14 @@ from __future__ import annotations
 from itertools import chain
 from typing import Literal
 
-from PyQt6.QtCore import QEvent, QRect, QSignalBlocker, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetrics
-from PyQt6.QtWidgets import QLayout, QLayoutItem, QPushButton, QSizePolicy, QStyle, QWidget
+from PyQt6.QtCore import QEvent, QSignalBlocker, QSize, Qt, pyqtSignal
+from PyQt6.QtWidgets import QWidget
 
-from .theme import PILL_MARGIN, _layout_spacing
+from ..controls.pills import PillButton
+from ..design.metrics import PILL_MARGIN
+from ..layouts import FlowLayout
 
 SelectionMode = Literal["single", "multi"]
-
-
-def _refresh_style(widget: QWidget) -> None:
-    """Unpolish and re-polish a widget's style, guarding against None."""
-    style: QStyle | None = widget.style()
-    if style is not None:
-        style.unpolish(widget)
-        style.polish(widget)
-
-
-class FlowLayout(QLayout):
-    """
-    A custom layout that arranges widgets horizontally and wraps them to the next line
-    when there is not enough space.
-    """
-
-    def __init__(self, parent: QWidget | None = None, margin: int = 0, spacing: int = -1) -> None:
-        super().__init__(parent)
-        if parent is not None:
-            self.setContentsMargins(margin, margin, margin, margin)
-        self.setSpacing(spacing)
-        self._items: list[QLayoutItem] = []
-
-    def __del__(self) -> None:
-        item = self.takeAt(0)
-        while item:
-            item = self.takeAt(0)
-
-    def addItem(self, item: QLayoutItem) -> None:
-        self._items.append(item)
-
-    def count(self) -> int:
-        return len(self._items)
-
-    def itemAt(self, index: int) -> QLayoutItem | None:
-        if 0 <= index < len(self._items):
-            return self._items[index]
-        return None
-
-    def takeAt(self, index: int) -> QLayoutItem | None:
-        if 0 <= index < len(self._items):
-            return self._items.pop(index)
-        return None
-
-    def expandingDirections(self) -> Qt.Orientation:
-        return Qt.Orientation(0)
-
-    def hasHeightForWidth(self) -> bool:
-        return True
-
-    def heightForWidth(self, width: int) -> int:
-        return self._do_layout(QRect(0, 0, width, 0), apply_geometry=False)
-
-    def setGeometry(self, rect: QRect) -> None:
-        super().setGeometry(rect)
-        self._do_layout(rect, apply_geometry=True)
-
-    def sizeHint(self) -> QSize:
-        return self.minimumSize()
-
-    def minimumSize(self) -> QSize:
-        size = QSize()
-        for item in self._items:
-            size = size.expandedTo(item.minimumSize())
-
-        margins = self.contentsMargins()
-        size += QSize(margins.left() + margins.right(), margins.top() + margins.bottom())
-        return size
-
-    def _rows(self, width: int, spacing: int):
-        items = ((item.widget() or item, item.sizeHint()) for item in self._items if not item.isEmpty())
-        yield from self._wrap(items, width, spacing)
-
-    @staticmethod
-    def _wrap(items, width: int, spacing: int):
-        row = []
-        used = 0
-        for widget, hint in items:
-            if row and used + hint.width() > width:
-                yield row
-                row, used = [], 0
-            row.append((widget, hint))
-            used += hint.width() + spacing
-        if row:
-            yield row
-
-    def _do_layout(self, rect: QRect, apply_geometry: bool) -> int:
-        parent = self.parentWidget()
-        rtl = parent is not None and parent.isRightToLeft()
-        spacing = self.spacing()
-        horizontal = vertical = spacing
-        if spacing < 0 and parent is not None:
-            horizontal = parent.style().pixelMetric(QStyle.PixelMetric.PM_LayoutHorizontalSpacing, None, parent)
-            vertical = parent.style().pixelMetric(QStyle.PixelMetric.PM_LayoutVerticalSpacing, None, parent)
-        horizontal = max(0, horizontal)
-        margins = self.contentsMargins()
-        rect = rect.marginsRemoved(margins)
-        y = rect.top()
-        rows = list(self._rows(rect.width(), horizontal))
-        if apply_geometry:
-            self._prepare_rows(rows)
-        for row in rows:
-            if y != rect.top():
-                y += max(0, vertical)
-            x = rect.left()
-            height = max(size.height() for _, size in row)
-            if apply_geometry:
-                for widget, size in row:
-                    area = QRect(x, y + (height - size.height()) // 2, size.width(), size.height())
-                    if rtl:
-                        area = QStyle.visualRect(Qt.LayoutDirection.RightToLeft, rect, area)
-                    widget.setGeometry(area)
-                    x += size.width() + horizontal
-            y += height
-        return y - rect.top() + margins.top() + margins.bottom()
-
-    def _prepare_rows(self, rows) -> None:
-        """Update any controls that depend on the final wrapping."""
 
 
 class _PillLayout(FlowLayout):
@@ -157,7 +30,7 @@ class _PillLayout(FlowLayout):
 
     limit: int | None = None
     expanded = False
-    more: QPushButton | None = None
+    more: PillButton | None = None
 
     def set_order(self, widgets: list[PillButton]) -> None:
         items = {item.widget(): item for item in self._items}
@@ -213,37 +86,6 @@ class _PillLayout(FlowLayout):
             self.more.setVisible(show_more)
 
 
-class PillButton(QPushButton):
-    """
-    A custom button representing a pill.
-    Uses dynamic properties for QSS styling.
-    """
-
-    def __init__(self, text: str, parent: QWidget | None = None) -> None:
-        super().__init__(text, parent)
-        self.setCheckable(True)
-        self.setProperty("selected", False)
-        self.toggled.connect(self._sync_selection)
-        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
-
-    def set_selected(self, selected: bool) -> None:
-        self.setChecked(selected)
-
-    def sizeHint(self) -> QSize:
-        # Qt measures QPushButton with its normal font even when :checked
-        # paints a heavier label. Reserve the same width in both states.
-        hint = super().sizeHint()
-        font = self.font()
-        font.setBold(True)
-        extra = QFontMetrics(font).horizontalAdvance(self.text()) - self.fontMetrics().horizontalAdvance(self.text())
-        hint.setWidth(hint.width() + max(0, extra) + 2)
-        return hint
-
-    def _sync_selection(self, selected: bool) -> None:
-        self.setProperty("selected", selected)
-        _refresh_style(self)
-
-
 class PillSelector(QWidget):
     """
     A reusable PyQt6 widget for selecting pills from a list of suggestions.
@@ -258,13 +100,12 @@ class PillSelector(QWidget):
         self._selection_mode: SelectionMode = "multi"
         self._pills: dict[str, PillButton] = {}
         self.setContentsMargins(*(PILL_MARGIN,) * 4)
-        self._layout = _PillLayout(self, spacing=_layout_spacing())
+        self._layout = _PillLayout(self)
         self.setLayout(self._layout)
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.StyleChange and hasattr(self, "_layout"):
-            self._layout.setSpacing(_layout_spacing())
             self._refresh_layout_geometry()
 
     def setMaximumRows(self, rows: int | None) -> None:

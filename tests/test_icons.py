@@ -11,7 +11,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtTest import QSignalSpy, QTest
 
 import pyqt_widget_kit as kit
-from pyqt_widget_kit import widgets
+from pyqt_widget_kit import controls
 from pyqt_widget_kit import (
     BaseFigureWidget,
     DynamicRowListWidget,
@@ -108,8 +108,8 @@ def test_direction_buttons_switch_svg_with_state(widget, initial: str, toggled: 
     (kit.ConfirmButton, "Confirm", "check"),
 ])
 def test_action_presets_use_bundled_artwork_and_qt_signals(preset, label, svg):
-    assert preset.__name__ in kit.__all__ and preset.__name__ in widgets.__all__
-    assert getattr(widgets, preset.__name__) is preset
+    assert preset.__name__ in kit.__all__ and preset.__name__ in controls.__all__
+    assert getattr(controls, preset.__name__) is preset
     parent = QtWidgets.QWidget()
     button = preset(parent)
     assert isinstance(button, IconButton) and button.parent() is parent
@@ -166,7 +166,7 @@ def test_reusable_actions_in_lists_inputs_and_charts():
 
 
 def test_on_off_button_tracks_clicks_and_silent_restores(qapp):
-    assert widgets.OnOffButton is kit.OnOffButton
+    assert controls.OnOffButton is kit.OnOffButton
     button = kit.OnOffButton()
     assert button.isCheckable() and not button.isChecked()
     assert button.sizeHint().width() > button.sizeHint().height()

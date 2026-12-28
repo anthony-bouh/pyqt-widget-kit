@@ -3,8 +3,10 @@
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSize, Qt
 
-from .buttons import IconButton
-from .theme import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, INLINE_MARGIN, INLINE_SPACING, _density, _icon_size
+from ..controls.buttons import IconButton
+from ..controls.inputs import LineEdit
+from ..design.density import _icon_size, design_metrics
+from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, INLINE_MARGIN, INLINE_SPACING
 
 
 class InputFrame(QtWidgets.QFrame):
@@ -18,7 +20,7 @@ class InputFrame(QtWidgets.QFrame):
         layout.setContentsMargins(0, 0, 0, 0)
         # A real line edit owns the frame, text baseline and size hints in every
         # style. Inline actions reserve horizontal space only.
-        self._line_edit = QtWidgets.QLineEdit()
+        self._line_edit = LineEdit()
         self.setFocusProxy(self._line_edit)
         layout.addWidget(self._line_edit)
         self._controls = QtWidgets.QHBoxLayout(self._line_edit)
@@ -68,8 +70,8 @@ class InputFrame(QtWidgets.QFrame):
         self._menu.popup(self._overflow.mapToGlobal(self._overflow.rect().bottomLeft()))
 
     def _update_control_margins(self) -> None:
-        # Leave one clear pixel between the 18 px hover outline and the dense field's border.
-        margin = 2 if _density() == "dense" else INLINE_MARGIN
+        metrics = design_metrics()
+        margin = metrics.inline_margin if metrics else INLINE_MARGIN
         self._controls.setContentsMargins(*(margin,) * 4)
 
     def _update_controls(self) -> None:

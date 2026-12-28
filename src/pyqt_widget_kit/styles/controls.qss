@@ -17,6 +17,10 @@ QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled, QTextEdit:dis
     background: palette(alternate-base);
     border-color: palette(mid);
 }
+QLineEdit[invalid="true"], QComboBox[invalid="true"], QAbstractSpinBox[invalid="true"],
+QTextEdit[invalid="true"], QPlainTextEdit[invalid="true"] {
+    border-color: $error;
+}
 /* Keep the names frameless without changing the row height for this density. */
 EditableStringListWidget QLineEdit#lineEdit {
     background: transparent;

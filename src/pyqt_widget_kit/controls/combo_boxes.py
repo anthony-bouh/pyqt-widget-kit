@@ -6,8 +6,15 @@ from typing import Any
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSettings, QSize, QSortFilterProxyModel, Qt, pyqtSignal
 
+from ..design.density import _icon_size, _metrics_changed, design_metrics
+from .inputs import _WheelField
 
-class AutoWidthComboBox(QtWidgets.QComboBox):
+
+class ComboBox(_WheelField, QtWidgets.QComboBox):
+    """Standard Qt choices with error feedback and configurable wheel changes."""
+
+
+class AutoWidthComboBox(ComboBox):
     """Track the widest label, measuring only new rows during insertion."""
 
     def __init__(self, *arg, **kwargs) -> None:
@@ -72,9 +79,9 @@ class AutoWidthComboBox(QtWidgets.QComboBox):
 
     def on_selection_changed(self, index) -> None:
         pass
-       
-        
-class SearchableComboBox(QtWidgets.QComboBox):
+
+
+class SearchableComboBox(ComboBox):
     """Filter choices as you type. Optionally require a known selection.
 
     With selection_only, unmatched edits revert when editing ends. An empty
@@ -100,14 +107,16 @@ class SearchableComboBox(QtWidgets.QComboBox):
         # QComboBox already activates the matching row when a completion is
         # accepted. Inserting the edit on Return would activate it again.
         self.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
-        
+
         # Set maximum visible items in dropdown
         self.setMaxVisibleItems(max_visible_items)
-        
+
         # Bound width for long matches without reserving more height than
         # Qt's minimum text row when the system uses a small font.
         self.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.setIconSize(QSize(14, 14))
+        self._auto_icon_size = True
+        self._update_icon_size()
+        _metrics_changed().connect(self._update_icon_size)
         self.setMinimumContentsLength(20)
 
         # add a filter model to filter matching items
@@ -119,14 +128,14 @@ class SearchableComboBox(QtWidgets.QComboBox):
         completer = QtWidgets.QCompleter(self.pFilterModel, self)
         completer.setCompletionMode(QtWidgets.QCompleter.CompletionMode.UnfilteredPopupCompletion)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        
+
         # Preserve the host's popup style, including any inherited list rules.
         completer.popup().setMaximumWidth(600)
 
         # connect signals
         if self.lineEdit() is None:
             raise RuntimeError("LineEdit is not set for the combo box.")
-        
+
         line_edit = self.lineEdit()
         line_edit.setPlaceholderText("Type to filter...") # pyright: ignore[reportOptionalMemberAccess]
         line_edit.textEdited.connect(self._filter_choices)
@@ -139,10 +148,26 @@ class SearchableComboBox(QtWidgets.QComboBox):
             QtWidgets.QApplication.instance().focusChanged.connect(self._focus_changed)
         self.setCompleter(completer)
         self.textActivated.connect(self.on_completer_activated)
-        
+
         # Enable text elision in the line edit for long text
         if line_edit:
             line_edit.setCursorPosition(0)  # Show beginning of text when too long
+
+    def setIconSize(self, size: QSize) -> None:
+        """Preserve caller-specified icon dimensions across density changes."""
+        self._auto_icon_size = not size.isValid()
+        if self._auto_icon_size:
+            self._update_icon_size()
+        else:
+            super().setIconSize(size)
+
+    def _update_icon_size(self) -> None:
+        if not self._auto_icon_size:
+            return
+        edge = _icon_size(self)
+        if design_metrics() is None:
+            edge = min(edge, max(1, self.fontMetrics().height() - 2))
+        super().setIconSize(QSize(edge, edge))
 
     def isSelectionOnly(self) -> bool:
         return self._selection_only
@@ -220,7 +245,7 @@ class SearchableComboBox(QtWidgets.QComboBox):
         index = self.count() - 1
         if len(text) > 50:  # If text is longer than 50 characters, add tooltip
             self.setItemData(index, text, Qt.ItemDataRole.ToolTipRole)
-    
+
     def addItems(self, texts) -> None:
         """Override addItems to add tooltips for long items."""
         for text in texts:
@@ -244,14 +269,14 @@ class SearchableComboBox(QtWidgets.QComboBox):
             self.completer().setCompletionColumn(column)
         self.pFilterModel.setFilterKeyColumn(column)
         super(SearchableComboBox, self).setModelColumn(column)
-    
+
     def setCurrentIndex(self, index: int) -> None:
         """Override to scroll to beginning when selecting an item."""
         super().setCurrentIndex(index)
         line_edit = self.lineEdit()
         if line_edit:
             line_edit.setCursorPosition(0)
-    
+
     def setCurrentText(self, text: str) -> None:
         """Override to scroll to beginning when setting text."""
         if self._selection_only:
@@ -263,7 +288,7 @@ class SearchableComboBox(QtWidgets.QComboBox):
             line_edit.setCursorPosition(0)
 
 
-class HistoryComboBox(QtWidgets.QComboBox):
+class HistoryComboBox(ComboBox):
     """
     Editable QComboBox with text history.
 

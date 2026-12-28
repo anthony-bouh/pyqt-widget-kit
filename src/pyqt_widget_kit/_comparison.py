@@ -3,12 +3,12 @@
 from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
 
-from .combo_boxes import HistoryComboBox, SearchableComboBox
-from .file_inputs import DirectoryLineEdit, FileLineEdit
-from .line_edits import RegexLineEdit, StringFilterLineEdit
-from .list_widgets import EditableStringListWidget
-from .multi_select import MultiSelectComboBox
-from .sliders import FloatSlider, RangeSlider
+from .controls.combo_boxes import HistoryComboBox, SearchableComboBox
+from .composite.file_inputs import DirectoryLineEdit, FileLineEdit
+from .composite.line_edits import RegexLineEdit, StringFilterLineEdit
+from .composite.list_widgets import EditableStringListWidget
+from .composite.multi_select import MultiSelectComboBox
+from .composite.sliders import FloatSlider, RangeSlider
 
 
 class ComparisonTabs(QtWidgets.QTabWidget):

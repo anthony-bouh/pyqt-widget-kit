@@ -354,6 +354,28 @@ class _Hints(QtCore.QObject):
         return Qt.ColorScheme.Unknown
 
 
+@pytest.mark.parametrize(("name", "light", "dark"), [
+    ("teal", "#086c66", "#61d5bf"),
+    ("blue", "#215fc4", "#84b7ff"),
+    ("plum", "#8144ae", "#d9a8ff"),
+])
+def test_named_accents_follow_system_and_survive_density_changes(app, monkeypatch, name, light, dark):
+    hints = _Hints()
+    monkeypatch.setattr(app, "styleHints", lambda: hints)
+    rules = "QLabel#sample { border: $border solid $error; padding: $pad; }"
+    apply_theme(app, "system", density="dense", accent=name, extra_qss=rules)
+    assert app.palette().highlight().color().name() == light
+    assert app.styleSheet().endswith("QLabel#sample { border: 1px solid #b42335; padding: 5px; }")
+    apply_theme(app, "system", density="comfortable")
+    assert hints.receivers(hints.colorSchemeChanged) == 1
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+    assert app.palette().highlight().color().name() == dark
+    assert app.styleSheet().endswith("QLabel#sample { border: 1px solid #ff8e9b; padding: 9px; }")
+    apply_theme(app, "light", accent=None)
+    assert hints.receivers(hints.colorSchemeChanged) == 0
+    assert app.palette().highlight().color().name() == "#086c66"
+
+
 def test_system_theme_lifecycle_and_override_order(app, monkeypatch):
     hints = _Hints()
     monkeypatch.setattr(app, "styleHints", lambda: hints)
@@ -579,10 +601,11 @@ def test_switch_track_matches_push_button_height_in_compact_and_comfortable_mode
         host.close()
 
 
-def test_native_switch_defaults_to_16px_and_respects_overrides(app):
+@pytest.mark.parametrize("density", ["native", "dense"])
+def test_switch_defaults_to_16px_and_respects_overrides(app, density):
     button = OnOffButton()
     host_size = button.sizeHint()
-    apply_theme(app, density="native")
+    apply_theme(app, density=density)
     assert button.sizeHint() == QtCore.QSize(36, 16)
     assert OnOffButton(button_size=24).sizeHint() == QtCore.QSize(54, 24)
     button.setSwitchHeight(22)
@@ -623,7 +646,7 @@ def test_checked_switch_icon_tracks_the_button_foreground(app):
         button.close()
 
 
-@pytest.mark.parametrize("density", ["native", "compact", "comfortable"])
+@pytest.mark.parametrize("density", ["native", "dense", "compact", "comfortable"])
 def test_switch_thumb_and_track_follow_state_and_layout(app, density):
     apply_theme(app, "light", density=density)
     button = OnOffButton()

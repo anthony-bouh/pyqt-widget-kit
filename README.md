@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v4.1.0`.
+This example uses `v5.0.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v4.1.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.0.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -36,8 +36,12 @@ python -m pip show pyqt-widget-kit
 You can also download the wheel or source archive from
 [GitHub Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases/latest).
 
+When upgrading from 4.x, import widgets from `pyqt_widget_kit` instead of
+the removed flat modules. See the [5.0 migration notes](CHANGELOG.md#breaking-changes-in-50)
+for examples.
+
 When upgrading from 3.x, replace direct paths such as `ico/folder.png` with
-`svg/folder.svg`. See the [migration notes](CHANGELOG.md#breaking-changes)
+`svg/folder.svg`. See the [4.0 migration notes](CHANGELOG.md#breaking-changes)
 for changes to filtering and search.
 
 ## Quick Use
@@ -66,6 +70,26 @@ selector.show()
 app.exec()
 ```
 
+## Package structure
+
+Version 5.0 groups controls, composite widgets, layouts and design helpers
+into separate packages. You can still import all public names from the root.
+
+| Package | Responsibility |
+| --- | --- |
+| [design](src/pyqt_widget_kit/design) | Dimensions in `metrics.py`, profiles in `density.py`, palettes in `colors.py`, label roles in `typography.py` and variants in `variants.py` |
+| [controls](src/pyqt_widget_kit/controls) | Buttons, editors, combos, switches, stars, pills and sliders |
+| [composite](src/pyqt_widget_kit/composite) | File and search inputs, lists, multiple selections, numeric sliders and graphs |
+| [layouts](src/pyqt_widget_kit/layouts) | Boxes, forms, grids, wrapping rows and equal-width actions |
+| [styles](src/pyqt_widget_kit/styles) | QSS templates for Qt and kit widgets |
+| [theme.py](src/pyqt_widget_kit/theme.py) | Application palette, stylesheet, system appearance changes and restoration |
+| [values.py](src/pyqt_widget_kit/values.py) | Reading and writing typed field values |
+
+Use the package root for application code. For example, import `LineEdit`
+and `FileLineEdit` from `pyqt_widget_kit`. Code that imported implementation
+modules directly should use `pyqt_widget_kit.controls` or
+`pyqt_widget_kit.composite`. The old flat modules and `widgets.py` are gone.
+
 ## Consistent forms
 
 Run `python -m pyqt_widget_kit.gallery` and open **Design guide**. Change
@@ -82,14 +106,16 @@ import pyqt_widget_kit as kit
 
 app = QtWidgets.QApplication([])
 app.setStyle("Fusion")
-kit.apply_theme(app, "system", density="dense")
+kit.apply_theme(app, "system", density="dense", accent="blue")
 
 window = QtWidgets.QWidget()
 layout = kit.VBoxLayout(window, sections=True)
 layout.addWidget(kit.Label("Export settings", variant="title"))
 form = kit.FormLayout()
-form.addRow("File name", QtWidgets.QLineEdit())
-form.addRow("Copies", QtWidgets.QSpinBox())
+form.addRow("File name", kit.LineEdit())
+copies = kit.SpinBox()
+copies.setWheelEnabled(False)
+form.addRow("Copies", copies)
 form.addRow("Directory", kit.DirectoryLineEdit(editable=True))
 layout.addLayout(form)
 
@@ -114,8 +140,13 @@ app.exec()
   or a custom minimum. Icon-only buttons remain square.
 - `Label` supports `title`, `section`, `caption`, `error` and `default`. Heading
   fonts scale with their parent. Error text uses the theme's error color.
-- `VBoxLayout`, `HBoxLayout` and `FormLayout` follow live density changes.
+- `LineEdit`, `TextEdit`, `PlainTextEdit`, `SpinBox`, `DoubleSpinBox` and
+  `ComboBox` support `setInvalid(True)` for application validation. Use
+  `set_invalid(editor, True)` for an ordinary Qt field. Disable wheel edits
+  on spin boxes and combos with `setWheelEnabled(False)` in scrollable forms.
+- `VBoxLayout`, `HBoxLayout`, `GridLayout` and `FormLayout` follow live density changes.
   Only outer layouts add margins. Use `sections=True` between groups.
+  `FlowLayout` uses the profile's inner spacing for wrapping rows.
   Explicit Qt spacing and margins take precedence.
 - `design_metrics()` returns the active, immutable `DesignMetrics` or `None`
   for native or host sizing. Look up a profile with `design_metrics("dense")`.
@@ -165,8 +196,8 @@ Use `checked=True` to start on and `text` for a clickable label.
 In the gallery, open **Menus & buttons** and choose a **Toggle height**.
 The labeled switch above the samples previews your choice. Select the
 Python snippet beside the heading to copy it. **Auto** uses a 16 px track
-in Native mode and matches a standard push button in Dense, Compact and
-Comfortable modes.
+in Native and Dense modes and matches a standard push button in Compact
+and Comfortable modes.
 
 ```python
 from pyqt_widget_kit import OnOffButton
@@ -182,7 +213,8 @@ pressing Space flips the switch. The `switch(bool)` signal mirrors `toggled(bool
 for consistency with `UpDownButton` and `RightLeftButton`. Connect to one of
 these signals to handle each change once.
 
-Use `OnOffButton(button_size=22)` for a 22 px track or call
+Use `OnOffButton(button_size="control")` to match the current control height
+as the font and density change. Use `OnOffButton(button_size=22)` for a 22 px track or call
 `setSwitchHeight(22)` on an existing switch. Pass `None` to restore automatic
 sizing. The track mirrors in right-to-left layouts. Pass a custom `icon`
 if you prefer a checkable icon button.
@@ -193,6 +225,8 @@ Run `python examples/settings_integration.py` from an editable checkout.
 [The example](examples/settings_integration.py) opens two independent forms
 with a shared theme. Save and Cancel work in memory. Filter the sample files
 and watch the search count as you accept an issuer or edit the query.
+To give users appearance controls, add the
+[runtime appearance panel](#change-mode-and-accent-at-runtime) to your settings window.
 
 ### Host validation and form values
 
@@ -495,6 +529,84 @@ Choose `"light"`, `"dark"` or `"system"`. System mode follows Qt's color
 scheme at startup and while running, with light as the fallback for an
 unknown scheme. Choosing light or dark or calling `restore_theme(app)`
 stops tracking system changes.
+
+Use a name from `ACCENTS` (`teal`, `blue`, `plum`) for a shade that follows
+light and dark backgrounds, or pass a hex color for a fixed choice.
+`accent_color("blue", "dark")` returns the dark shade for a preview.
+`THEMES` and `DENSITIES` supply the other choices shown by the gallery.
+Application rules in `extra_qss` can reference the same tokens as the kit,
+including `$border`, `$radius`, `$pad` and `$error`. The theme resolves them
+again whenever the density or color scheme changes.
+
+### Change mode and accent at runtime
+
+Run this example on its own or call `layout.addWidget(appearance_panel(app))`
+in your settings window. Use your existing `QApplication` so changes reach
+both standard Qt controls and kit widgets in every open window.
+
+The kit defines a default teal for each theme. The gallery offers Teal,
+Blue and Plum as presets. Your app can pass any color string that `QColor`
+accepts, such as `accent="#276cc9"`. The **Choose color** button opens
+Qt's color picker and previews the selected accent.
+
+```python
+from PyQt6 import QtWidgets
+import pyqt_widget_kit as kit
+
+
+def appearance_panel(app):
+    panel = QtWidgets.QWidget()
+    form = kit.FormLayout(panel)
+
+    mode = QtWidgets.QComboBox()
+    for name in ("system", "light", "dark"):
+        mode.addItem(name.title(), name)
+    form.addRow("&Mode", mode)
+
+    density = QtWidgets.QComboBox()
+    for name in ("comfortable", "compact", "dense", "native"):
+        density.addItem(name.title(), name)
+    form.addRow("&Density", density)
+
+    choose = kit.Button("Choose color", variant="primary")
+    reset = kit.Button("Theme default")
+    buttons = kit.HBoxLayout()
+    buttons.addWidget(choose)
+    buttons.addWidget(reset)
+    form.addRow("Accent", buttons)
+
+    def update_appearance():
+        kit.apply_theme(app, mode.currentData(), density=density.currentData())
+
+    def choose_accent():
+        current = app.palette().highlight().color()
+        color = QtWidgets.QColorDialog.getColor(current, panel, "Choose accent")
+        if color.isValid():
+            kit.apply_theme(app, mode.currentData(), accent=color.name())
+
+    mode.currentIndexChanged.connect(update_appearance)
+    density.currentIndexChanged.connect(update_appearance)
+    choose.clicked.connect(choose_accent)
+    reset.clicked.connect(lambda: kit.apply_theme(app, mode.currentData(), accent=None))
+    update_appearance()
+    return panel
+
+
+if __name__ == "__main__":
+    app = QtWidgets.QApplication([])
+    app.setStyle("Fusion")
+    window = appearance_panel(app)
+    window.setWindowTitle("Appearance")
+    window.show()
+    app.exec()
+```
+
+The panel starts in **System** mode with **Comfortable** spacing. Omitting
+`accent` when switching modes keeps the user's color. **Theme default**
+passes `accent=None` to restore the current theme's accent. Canceling the
+color dialog leaves the selection unchanged.
+
+### Density and sizing
 
 Sizes are in logical pixels. Qt handles display scaling. The row heights
 below are minimums for single-line controls. They grow with larger fonts.

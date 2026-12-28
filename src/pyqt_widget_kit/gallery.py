@@ -10,6 +10,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from . import (
+    ACCENTS, DENSITIES, THEMES, CheckBox, ComboBox, DoubleSpinBox, GridLayout, LineEdit, SpinBox, design_metrics,
     AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, Button, ClearButton, ConfirmButton,
     DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
     EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
@@ -51,14 +52,14 @@ QScrollArea#page { background: transparent; border: none; }
 
 
 def _label(text: str, role: str) -> QtWidgets.QLabel:
-    label = QtWidgets.QLabel(text)
+    label = Label(text)
     label.setObjectName(role)
     label.setTextFormat(Qt.TextFormat.PlainText)
     return label
 
 
 def _combo(labels: list[str]) -> QtWidgets.QComboBox:
-    box = QtWidgets.QComboBox()
+    box = ComboBox()
     box.addItems(labels)
     return box
 
@@ -76,7 +77,7 @@ def _card(page: QtWidgets.QVBoxLayout, title: str, stretch: int = 0) -> QtWidget
 
 def _field(layout: QtWidgets.QVBoxLayout, name: str, widget: QtWidgets.QWidget) -> None:
     row = QtWidgets.QHBoxLayout()
-    label = QtWidgets.QLabel(name)
+    label = Label(name)
     label.setMinimumWidth(max(102, label.fontMetrics().horizontalAdvance("Comparison") + 12))
     label.setBuddy(widget)
     row.addWidget(label, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -96,6 +97,24 @@ class _HeightLabel(Label):
         if event.type() == QtCore.QEvent.Type.Resize:
             self.setText(f"{event.size().height()} px")
         return False
+
+
+class _ProfileLabel(Label):
+    """Show the active profile and resolved highlight as the host changes."""
+
+    def __init__(self):
+        super().__init__(variant="caption")
+        self.setObjectName("profileSummary")
+        self.setWordWrap(True)
+
+    def event(self, event):
+        handled = super().event(event)
+        if event.type() in (QtCore.QEvent.Type.Show, QtCore.QEvent.Type.StyleChange, QtCore.QEvent.Type.PaletteChange):
+            m = design_metrics()
+            sizes = (f"Height {m.control_height} px   -   Gap {m.spacing} px   -   Margin {m.margin} px"
+                     if m else "Native control sizes and spacing")
+            self.setText(f"{sizes}   -   Accent {self.palette().highlight().color().name()}")
+        return handled
 
 
 class _SignalPreview(QtWidgets.QWidget):
@@ -230,9 +249,11 @@ class WidgetGallery(QtWidgets.QWidget):
             self.pages.addWidget(area)
 
         self.integration = _combo(["Application theme", "Kit only", "Host defaults"])
-        self.theme = _combo(["Light", "Dark", "System"])
-        self.density = _combo(["Comfortable", "Compact", "Native", "Dense"])
-        self.accent = _combo(["Teal", "Blue", "Plum"])
+        self.theme = _combo([mode.title() for mode in THEMES])
+        self.theme.setCurrentText("Light")
+        self.density = _combo([density.title() for density in DENSITIES])
+        self.density.setCurrentText("Comfortable")
+        self.accent = _combo([preset.title() for preset in ACCENTS])
         for name, field in (("Styling", self.integration), ("Theme", self.theme),
                             ("Density", self.density), ("Accent", self.accent)):
             field.setAccessibleName(name)
@@ -251,9 +272,8 @@ class WidgetGallery(QtWidgets.QWidget):
             kit = "\n" + load_stylesheets() if mode == 1 else ""
             app.setStyleSheet(self._host_sheet + kit)
             return
-        colors = (None, "#84b7ff", "#d9a8ff") if self.theme.currentIndex() == 1 else (None, "#215fc4", "#8144ae")
         apply_theme(app, self.theme.currentText().lower(), density=self.density.currentText().lower(),
-                    accent=colors[self.accent.currentIndex()])
+                    accent=self.accent.currentText().lower())
 
     def closeEvent(self, event) -> None:
         app = QtWidgets.QApplication.instance()
@@ -280,16 +300,16 @@ class WidgetGallery(QtWidgets.QWidget):
 
     def _design_guide(self, page: QtWidgets.QVBoxLayout) -> None:
         layout = _card(page, "Control heights")
-        layout.addWidget(Label("Change Density to compare actual heights in logical pixels.", variant="caption"))
-        grid = QtWidgets.QGridLayout()
+        layout.addWidget(_ProfileLabel())
+        grid = GridLayout()
         layout.addLayout(grid)
-        name = QtWidgets.QLineEdit("Morning run")
+        name = LineEdit("Morning run")
         source = SearchableComboBox()
         source.addItems(["Temperature", "Pressure", "Humidity"])
-        count = QtWidgets.QSpinBox()
+        count = SpinBox()
         count.setRange(1, 1000)
         count.setValue(100)
-        interval = QtWidgets.QDoubleSpinBox()
+        interval = DoubleSpinBox()
         interval.setSuffix(" ms")
         interval.setRange(0.01, 1000)
         interval.setValue(2.5)
@@ -544,7 +564,7 @@ class WidgetGallery(QtWidgets.QWidget):
         for value in ("Baseline", "Warm-up", "Acquisition"):
             strings.addRow(value)
         rows = DynamicRowListWidget(lambda: [
-            QtWidgets.QLineEdit(), _combo(["Temperature", "Pressure", "Voltage"]), QtWidgets.QSpinBox()
+            LineEdit(), _combo(["Temperature", "Pressure", "Voltage"]), SpinBox()
         ])
         rows.from_list([["Probe A", "Temperature", 12], ["Probe B", "Voltage", 8]])
         for title, widget in (("Reorderable names", strings), ("Mixed editors", rows)):
@@ -554,7 +574,7 @@ class WidgetGallery(QtWidgets.QWidget):
             actions = QtWidgets.QHBoxLayout()
             add = AddButton(text="Add row")
             add.clicked.connect(lambda checked, w=widget: w.addRow())
-            read = QtWidgets.QPushButton("Read values")
+            read = Button("Read values")
             read.clicked.connect(lambda checked, w=widget: self.status.setText(str(w.to_list())))
             actions.addWidget(add)
             actions.addWidget(read)
@@ -569,7 +589,7 @@ class WidgetGallery(QtWidgets.QWidget):
         layout.addWidget(figure, 1)
         actions = QtWidgets.QHBoxLayout()
         for label, fn in (("Fit data", figure.auto_range), ("Restore samples", lambda: self._populate(figure))):
-            button = QtWidgets.QPushButton(label)
+            button = Button(label)
             button.clicked.connect(lambda checked, action=fn: action())
             actions.addWidget(button)
         layout.addLayout(actions)
@@ -608,7 +628,7 @@ class WidgetGallery(QtWidgets.QWidget):
         self.scatter.set_legend_position("top-left")
         self.scatter.set_titles("", "Time (min)", "Reading")
         actions = self._plot(page, self.scatter, "Measurements")
-        select = QtWidgets.QCheckBox("Rectangle selection")
+        select = CheckBox("Rectangle selection")
         select.toggled.connect(self.scatter.enable_rectangle_selection)
         self.scatter.selectionActiveChanged.connect(select.setChecked)
         actions.addWidget(select)

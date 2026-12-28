@@ -14,7 +14,7 @@ from PyQt6.QtTest import QSignalSpy, QTest
 from pyqt_widget_kit import (
     DirectoryLineEdit, FileLineEdit, FloatSlider, MultiSelectComboBox, OnOffButton,
     PillSelector, RangeSlider, RegexLineEdit, SearchableComboBox, StarRatingWidget,
-    StringFilterLineEdit, ValueAdapter, value_adapter, widgets,
+    StringFilterLineEdit, ValueAdapter, value_adapter, values,
 )
 
 
@@ -66,7 +66,7 @@ def test_large_form_silent_load_reset_and_disposal(app):
 ])
 def test_one_typed_notification_per_change(create, value):
     widget = create()
-    field = widgets.value_adapter(widget)
+    field = values.value_adapter(widget)
     spy = QSignalSpy(field.changed)
     field.write(value)
     field.write(value)

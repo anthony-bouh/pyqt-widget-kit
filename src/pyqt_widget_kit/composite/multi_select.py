@@ -7,12 +7,16 @@ from collections.abc import Iterable
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from .buttons import ClearButton, ConfirmButton
+from ..controls.buttons import Button, ClearButton, ConfirmButton
+from ..controls.combo_boxes import ComboBox
+from ..controls.inputs import LineEdit
+from ..design.metrics import INLINE_MARGIN, INLINE_SPACING
+from ..design.typography import Label
+from ..layouts import HBoxLayout, VBoxLayout, equalize_widths
 from .pill_selector import PillSelector
-from .theme import INLINE_MARGIN, INLINE_SPACING
 
 
-class _ChoiceButton(QtWidgets.QComboBox):
+class _ChoiceButton(ComboBox):
     """Use the host's combo frame and arrow with the kit's checkable popup."""
 
     clicked = QtCore.pyqtSignal()
@@ -108,8 +112,8 @@ class MultiSelectComboBox(QtWidgets.QWidget):
         self.popup = QtWidgets.QFrame(self, Qt.WindowType.Popup)
         self.popup.setObjectName("choicePopup")
         self.popup.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay)
-        panel = QtWidgets.QVBoxLayout(self.popup)
-        self.search = QtWidgets.QLineEdit()
+        panel = VBoxLayout(self.popup)
+        self.search = LineEdit()
         self.search.setPlaceholderText("Search options")
         self.search.setAccessibleName("Search options")
         self.search.setClearButtonEnabled(True)
@@ -123,16 +127,18 @@ class MultiSelectComboBox(QtWidgets.QWidget):
         self.list_widget.itemClicked.connect(self._toggle)
         self.list_widget.installEventFilter(self)
         panel.addWidget(self.list_widget, 1)
-        self._empty = QtWidgets.QLabel("No matching options")
+        self._empty = Label("No matching options", variant="caption")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         panel.addWidget(self._empty, 1)
-        actions = QtWidgets.QHBoxLayout()
-        self._all = QtWidgets.QPushButton("Select all")
+        actions = HBoxLayout()
+        self._all = Button("Select all")
         self._clear = ClearButton(text="Clear")
-        done = ConfirmButton(text="Done")
+        done = ConfirmButton(text="Done", variant="primary")
         self._all.clicked.connect(lambda: self._check_results(True))
         self._clear.clicked.connect(lambda: self._check_results(False))
         done.clicked.connect(self.hidePopup)
+        equalize_widths(self._all, self._clear, done)
+        actions.addStretch()
         for button in (self._all, self._clear, done):
             actions.addWidget(button)
         panel.addLayout(actions)

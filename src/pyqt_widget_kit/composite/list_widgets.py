@@ -4,11 +4,15 @@ from collections.abc import Callable, Sequence
 from copy import deepcopy
 
 from PyQt6 import QtGui, QtWidgets
-from PyQt6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, QSize, Qt, QTimer, pyqtSignal
 
-from .buttons import AddButton, DuplicateButton, IconButton, RemoveButton
-from .values import _read_value, _write_value
-from .theme import INLINE_SPACING, ROW_ACTION_SIZE, ROW_HANDLE_ICON, ROW_HANDLE_SIZE, ROW_PADDING
+from ..controls.buttons import AddButton, DuplicateButton, IconButton, RemoveButton
+from ..controls.inputs import LineEdit
+from ..design.density import design_metrics
+from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, INLINE_SPACING, ROW_HANDLE_ICON, ROW_HANDLE_SIZE, ROW_PADDING
+from ..design.typography import Label
+from ..layouts import HBoxLayout
+from ..values import _read_value, _write_value
 
 
 class _ListRow(QtWidgets.QWidget):
@@ -25,7 +29,6 @@ class _ListRow(QtWidgets.QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(INLINE_SPACING, ROW_PADDING, INLINE_SPACING, ROW_PADDING)
-        layout.setSpacing(ROW_PADDING)
 
         handle = IconButton(
             "svg/grip-lines-horizontal.svg", "Reorder row", button_size=ROW_HANDLE_SIZE, icon_size=ROW_HANDLE_ICON,
@@ -39,16 +42,16 @@ class _ListRow(QtWidgets.QWidget):
 
         fields = QtWidgets.QWidget()
         fields.setObjectName("widgets_container")
-        field_layout = QtWidgets.QHBoxLayout(fields)
-        field_layout.setContentsMargins(0, 0, 0, 0)
-        field_layout.setSpacing(ROW_PADDING)
+        self._field_layout = QtWidgets.QHBoxLayout(fields)
+        self._field_layout.setContentsMargins(0, 0, 0, 0)
+        self._update_spacing()
         for editor in self.editors:
-            field_layout.addWidget(editor)
+            self._field_layout.addWidget(editor)
         layout.addWidget(fields, 1)
 
-        self.remove_button = RemoveButton(tooltip="Remove row", button_size=ROW_ACTION_SIZE)
+        self.remove_button = RemoveButton(tooltip="Remove row")
         self.remove_button.setObjectName("binButton")
-        self.duplicate_button = DuplicateButton(tooltip="Duplicate row", button_size=ROW_ACTION_SIZE)
+        self.duplicate_button = DuplicateButton(tooltip="Duplicate row")
         self.duplicate_button.setObjectName("dupButton")
         self._actions = (self.remove_button, self.duplicate_button)
         for button in self._actions:
@@ -59,6 +62,17 @@ class _ListRow(QtWidgets.QWidget):
             layout.addWidget(button)
         for widget in self.findChildren(QtWidgets.QWidget):
             widget.installEventFilter(self)
+
+    def _update_spacing(self) -> None:
+        metrics = design_metrics()
+        gap = metrics.inner_spacing if metrics else ROW_PADDING
+        self.layout().setSpacing(gap)
+        self._field_layout.setSpacing(gap)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange and hasattr(self, "_field_layout"):
+            self._update_spacing()
 
     def _show_actions(self, visible: bool) -> None:
         for button in self._actions:
@@ -132,8 +146,6 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
 class _RowListWidget(QtWidgets.QListWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setMinimumSize(200, 30)
-        self.itemHeight = 30
         self._prototype: _ListRow | None = None
         self.setBackgroundRole(QtGui.QPalette.ColorRole.Base)
         self.setAutoFillBackground(True)
@@ -146,10 +158,10 @@ class _RowListWidget(QtWidgets.QListWidget):
         self.setMouseTracking(True)
 
         self._empty = QtWidgets.QWidget(self.viewport())
-        layout = QtWidgets.QHBoxLayout(self._empty)
+        layout = HBoxLayout(self._empty)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addStretch()
-        layout.addWidget(QtWidgets.QLabel("No items yet"))
+        layout.addWidget(Label("No items yet", variant="caption"))
         add = AddButton(text="Add row")
         add.clicked.connect(self._add_first)
         layout.addWidget(add)
@@ -237,12 +249,18 @@ class _RowListWidget(QtWidgets.QListWidget):
                     item.setSizeHint(source.sizeHint())
         return super().eventFilter(source, event)
 
+    def minimumSizeHint(self) -> QSize:
+        # Reserve a complete action row even for an empty, shrinkable list.
+        metrics = design_metrics()
+        height = metrics.height_for(self) if metrics else DEFAULT_ICON_BUTTON_SIZE
+        return QSize(200, height + 2 * (ROW_PADDING + self.frameWidth()))
+
     def updateHeight(self) -> None:
         """Fit the current row heights, including the list frame."""
         height = sum(self.sizeHintForRow(i) for i in range(self.count()))
         if not self.count():
             height = self._empty.sizeHint().height()
-        self.setFixedHeight(max(self.itemHeight, height + 2 * self.frameWidth()))
+        self.setFixedHeight(max(self.minimumSizeHint().height(), height + 2 * self.frameWidth()))
 
     def clear(self) -> None:
         self._undo.clear()
@@ -330,7 +348,7 @@ class EditableStringListWidget(_RowListWidget):
         self._set_prototype(self._make_row([""]))
 
     def _make_row(self, values: Sequence) -> _ListRow:
-        edit = QtWidgets.QLineEdit(values[0])
+        edit = LineEdit(values[0])
         edit.setObjectName("lineEdit")
         edit.setFrame(False)
         return _ListRow([edit])

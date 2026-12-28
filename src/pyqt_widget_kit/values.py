@@ -9,12 +9,12 @@ from typing import Any, Literal
 
 from PyQt6 import QtCore, QtWidgets
 
-from ._input_frame import InputFrame
-from .combo_boxes import SearchableComboBox
-from .multi_select import MultiSelectComboBox
-from .pill_selector import PillSelector
-from .rating import StarRatingWidget
-from .sliders import FloatSlider, RangeSlider
+from .composite._input_frame import InputFrame
+from .controls.combo_boxes import SearchableComboBox
+from .composite.multi_select import MultiSelectComboBox
+from .composite.pill_selector import PillSelector
+from .controls.rating import StarRatingWidget
+from .composite.sliders import FloatSlider, RangeSlider
 
 Role = Literal["value", "data"]
 

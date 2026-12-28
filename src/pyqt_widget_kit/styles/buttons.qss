@@ -8,7 +8,7 @@
     min-height: 16px;
 }
 IconButton[variant="flat"] { padding: $button_pad $pad; min-height: 16px; }
-IconButton[text=""] { padding: 0; min-height: 0; }
+IconButton[text=""], OnOffButton[pyqtWidgetKitRole="switch"] { padding: 0; min-height: 0; }
 /* Qt reserves an extra three pixels around a tool button's contents. */
 QToolButton { padding: $tool_pad $vertical $vertical $tool_pad; }
 .QPushButton:flat, Button:flat, IconButton:flat, QToolButton:auto-raise {

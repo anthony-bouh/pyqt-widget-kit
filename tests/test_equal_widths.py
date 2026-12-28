@@ -11,8 +11,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6 import QtCore, QtWidgets
 
 from pyqt_widget_kit import AddButton, ConfirmButton, apply_theme, restore_theme
-from pyqt_widget_kit.button_groups import equalize_widths
-from pyqt_widget_kit.theme import design_metrics
+from pyqt_widget_kit.layouts import equalize_widths
+from pyqt_widget_kit.design import design_metrics
 
 
 @pytest.fixture

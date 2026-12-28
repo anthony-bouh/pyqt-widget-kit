@@ -9,13 +9,13 @@ from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
 from . import _validation
 from ._input_frame import InputFrame
 from ._validation import Condition, _REGEX_ERRORS
-from .buttons import ClearButton, IconButton
+from ..controls.buttons import ClearButton, IconButton
 
 
 class RegexLineEdit(InputFrame):
     """
     Composite line edit with regex-aware validation, toggles, and signals.
-    
+
     Features:
     - Regex toggle button to switch between regex mode and plain text (auto-escapes when off).
     - Case-sensitivity toggle button (`Aa`) that drives the compiled pattern flags.
@@ -24,15 +24,15 @@ class RegexLineEdit(InputFrame):
     - Optional inline Clear action. It moves to More options in narrow fields.
     - Connect filterChanged() to refresh results once after each validated edit.
     - Helper APIs: `setTextWithoutValidation`, `setExample`, `compiledRegex`, `isValid`.
-    
+
     Example of use:
-    
+
     >>> regex_line_edit = RegexLineEdit()
     >>> regex_line_edit.setPlaceholderText("Enter regex...")
     >>> regex_line_edit.validityChanged.connect(lambda is_valid: print("Valid" if is_valid else "Invalid"))
     >>> regex_line_edit.textChanged.connect(lambda text: print(f"Text changed: {text}"))
     >>> regex_line_edit.caseSensitivityChanged.connect(lambda cs: print("Case Sensitive" if cs else "Case Insensitive"))
-        
+
     """
 
     filterChanged = pyqtSignal()
@@ -49,9 +49,9 @@ class RegexLineEdit(InputFrame):
         *,
         clear_button: bool = False,
     ) -> None:
-        
+
         super().__init__(parent)
-        
+
         self._current_valid = True
         self._regex_enabled = True
         self._case_sensitive = True
@@ -71,7 +71,7 @@ class RegexLineEdit(InputFrame):
         self._button_multi_regex.setChecked(multi_regex_enabled)
         self._button_multi_regex.toggled.connect(self._toggle_multi_regex_mode)
         self._add_action(self._button_multi_regex)
-        
+
         self._button_regex = IconButton("svg/regex.svg", "Regex search enabled.")
         self._button_regex.setCheckable(True)
         self._button_regex.setChecked(True)
@@ -153,7 +153,7 @@ class RegexLineEdit(InputFrame):
 
     def setText(self, text: str) -> None:
         self._line_edit.setText(text)
-    
+
     def setTextWithoutValidation(self, text: str) -> None:
         """Set text without emitting validation or change signals."""
         with QSignalBlocker(self), QSignalBlocker(self._line_edit):
@@ -235,7 +235,7 @@ class RegexLineEdit(InputFrame):
     def isValid(self) -> bool:
         """Return whether the current regex is valid."""
         return self._current_valid
-    
+
     def isInvalid(self) -> bool:
         """Return whether the current regex is invalid."""
         return not self._current_valid
@@ -352,7 +352,7 @@ class StringFilterLineEdit(InputFrame):
 
     def isValid(self) -> bool:
         return self._current_valid
-    
+
     def isInvalid(self) -> bool:
         return not self._current_valid
 

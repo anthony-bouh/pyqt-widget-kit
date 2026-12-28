@@ -17,7 +17,7 @@ from pyqt_widget_kit import (
     IconButton, MultiSelectComboBox, PillSelector, RegexLineEdit, ScatterFigureWidget,
     apply_theme, restore_theme,
 )
-from pyqt_widget_kit import file_inputs
+from pyqt_widget_kit.composite import file_inputs
 from pyqt_widget_kit.resources import _source_icon
 
 
