@@ -14,7 +14,7 @@ from . import (
     AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, Button, ClearButton, ConfirmButton,
     DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
     EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
-    HBoxLayout, HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, Label, MultiSelectComboBox,
+    HBoxLayout, HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, Label, LineEditListWidget, MultiSelectComboBox,
     OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit, RemoveButton, RightLeftButton,
     ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, UpDownButton, apply_theme,
     VBoxLayout, equalize_widths, load_stylesheets, restore_theme, value_adapter,
@@ -500,6 +500,7 @@ class WidgetGallery(QtWidgets.QWidget):
         presets = (AddButton, RemoveButton, DuplicateButton, ClearButton, BrowseButton, ConfirmButton, DeleteButton)
         for column, preset in enumerate(presets):
             small = preset()
+            small.setObjectName(f"sample{preset.__name__}")
             name = small.toolTip()
             labeled = preset(text=name)
             actions.addWidget(small, 0, column, Qt.AlignmentFlag.AlignHCenter)
@@ -560,6 +561,32 @@ class WidgetGallery(QtWidgets.QWidget):
         self.toggle_sizes.idClicked.connect(preview_height)
 
     def _lists(self, page) -> None:
+        settings = _card(page, "Excluded files")
+        settings.addWidget(Label("Hide files and folders that match any of these patterns.", variant="caption"))
+        patterns = LineEditListWidget(
+            items=["**/.svn", "**/.hg", "**/.jj", "**/.DS_Store", "**/Thumbs.db"],
+            actions=("edit", "duplicate", "delete"),
+        )
+        patterns.setObjectName("excludedFiles")
+        patterns.setAccessibleName("Excluded file patterns")
+        patterns.setFixedHeight(110)
+        patterns.setFitToContents(True)
+        patterns.valuesChanged.connect(lambda values: self.status.setText("Excluded files   ·   " + ", ".join(values)))
+        settings.addWidget(patterns)
+        options = HBoxLayout()
+        reorder = CheckBox("Allow reordering")
+        reorder.toggled.connect(patterns.setReorderable)
+        locked = CheckBox("Read only")
+        locked.toggled.connect(patterns.setReadOnly)
+        locked.toggled.connect(reorder.setDisabled)
+        fit = CheckBox("Fit to contents")
+        fit.setChecked(True)
+        fit.toggled.connect(patterns.setFitToContents)
+        for option in (reorder, locked, fit):
+            options.addWidget(option)
+        options.addStretch()
+        settings.addLayout(options)
+
         strings = EditableStringListWidget()
         for value in ("Baseline", "Warm-up", "Acquisition"):
             strings.addRow(value)

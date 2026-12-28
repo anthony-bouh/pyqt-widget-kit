@@ -12,7 +12,7 @@ from PyQt6 import QtCore, QtWidgets, sip
 from PyQt6.QtTest import QSignalSpy, QTest
 
 from pyqt_widget_kit import (
-    DirectoryLineEdit, FileLineEdit, FloatSlider, MultiSelectComboBox, OnOffButton,
+    DirectoryLineEdit, FileLineEdit, FloatSlider, LineEditListWidget, MultiSelectComboBox, OnOffButton,
     PillSelector, RangeSlider, RegexLineEdit, SearchableComboBox, StarRatingWidget,
     StringFilterLineEdit, ValueAdapter, value_adapter, values,
 )
@@ -62,6 +62,7 @@ def test_large_form_silent_load_reset_and_disposal(app):
     (StarRatingWidget, 3),
     (FloatSlider, 0.25),
     (RangeSlider, (12.0, 72.0)),
+    (LineEditListWidget, ["**/.svn", "**/.hg"]),
     (lambda: MultiSelectComboBox(items=["A", "B"]), ["B"]),
 ])
 def test_one_typed_notification_per_change(create, value):

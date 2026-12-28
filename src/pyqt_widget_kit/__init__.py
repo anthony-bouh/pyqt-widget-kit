@@ -17,7 +17,7 @@ from .layouts import (
 )
 from .composite import (
     Condition, DirectoryLineEdit, DynamicRowListWidget, EditableStringListWidget, FileLineEdit,
-    FloatSlider, MultiSelectComboBox, PillSelector, RangeSlider,
+    FloatSlider, LineEditListWidget, MultiSelectComboBox, PillSelector, RangeSlider,
     RegexLineEdit, StringFilterLineEdit,
 )
 from .resources import available_stylesheets, load_stylesheet, load_stylesheets, resource_path, stylesheet_path
@@ -48,7 +48,7 @@ __all__ = [
     "DoubleSpinBox", "DuplicateButton", "DynamicRowListWidget", "EditableStringListWidget",
     "FigureSettings", "FigureSettingsPanel", "FileLineEdit", "FloatSlider", "FlowLayout", "FormLayout",
     "GridLayout", "HBoxLayout", "HistoryComboBox", "HorizontalSlider", "IconButton", "IconMenuButton", "Label",
-    "LabelVariant", "LineEdit", "MultiSelectComboBox", "OnOffButton", "PillButton", "PillSelector",
+    "LabelVariant", "LineEdit", "LineEditListWidget", "MultiSelectComboBox", "OnOffButton", "PillButton", "PillSelector",
     "PlainTextEdit", "RangeSlider", "RegexLineEdit", "RemoveButton", "RightLeftButton",
     "ScatterFigureWidget", "ScatterPointPayload", "SearchableComboBox", "SpinBox", "StarRatingWidget",
     "StringFilterLineEdit", "THEMES", "TextEdit", "Theme", "UpDownButton", "VBoxLayout", "ValueAdapter",

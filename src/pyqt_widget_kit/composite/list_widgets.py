@@ -1,18 +1,29 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from copy import deepcopy
+from typing import Literal
 
 from PyQt6 import QtGui, QtWidgets
-from PyQt6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (
+    QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, QSignalBlocker, QSize, Qt, QTimer, pyqtSignal,
+)
 
-from ..controls.buttons import AddButton, DuplicateButton, IconButton, RemoveButton
+from ..controls.buttons import AddButton, DeleteButton, DuplicateButton, IconButton, RemoveButton
 from ..controls.inputs import LineEdit
 from ..design.density import design_metrics
 from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, INLINE_SPACING, ROW_HANDLE_ICON, ROW_HANDLE_SIZE, ROW_PADDING
 from ..design.typography import Label
 from ..layouts import HBoxLayout
-from ..values import _read_value, _write_value
+
+_RowAction = Literal["edit", "remove", "delete", "duplicate"]
+_DEFAULT_ACTIONS = ("remove", "duplicate")
+_ACTION_BUTTONS = {
+    "edit": ("editButton", lambda: IconButton("svg/edit.svg", "Edit row")),
+    "remove": ("binButton", lambda: RemoveButton(tooltip="Remove row")),
+    "delete": ("deleteButton", lambda: DeleteButton(tooltip="Delete row")),
+    "duplicate": ("dupButton", lambda: DuplicateButton(tooltip="Duplicate row")),
+}
 
 
 class _ListRow(QtWidgets.QWidget):
@@ -20,7 +31,7 @@ class _ListRow(QtWidgets.QWidget):
 
     focusLeft = pyqtSignal()
 
-    def __init__(self, editors: Sequence[QtWidgets.QWidget]) -> None:
+    def __init__(self, editors: Sequence[QtWidgets.QWidget], actions: Sequence[_RowAction] = _DEFAULT_ACTIONS) -> None:
         super().__init__()
         self.editors = list(editors)
         self.index = QPersistentModelIndex()
@@ -49,17 +60,20 @@ class _ListRow(QtWidgets.QWidget):
             self._field_layout.addWidget(editor)
         layout.addWidget(fields, 1)
 
-        self.remove_button = RemoveButton(tooltip="Remove row")
-        self.remove_button.setObjectName("binButton")
-        self.duplicate_button = DuplicateButton(tooltip="Duplicate row")
-        self.duplicate_button.setObjectName("dupButton")
-        self._actions = (self.remove_button, self.duplicate_button)
-        for button in self._actions:
+        self._actions: dict[str, IconButton] = {}
+        for action in actions:
+            name, create = _ACTION_BUTTONS[action]
+            button = create()
+            self._actions[action] = button
+            button.setObjectName(name)
+            button.setProperty("rowAction", action)
             button.setFlat(True)
             effect = QtWidgets.QGraphicsOpacityEffect(button)
             effect.setOpacity(0)
             button.setGraphicsEffect(effect)
             layout.addWidget(button)
+        self.remove_button = self._actions.get("remove")
+        self.duplicate_button = self._actions.get("duplicate")
         for widget in self.findChildren(QtWidgets.QWidget):
             widget.installEventFilter(self)
 
@@ -75,7 +89,7 @@ class _ListRow(QtWidgets.QWidget):
             self._update_spacing()
 
     def _show_actions(self, visible: bool) -> None:
-        for button in self._actions:
+        for button in self._actions.values():
             button.graphicsEffect().setOpacity(1 if visible else 0)
 
     def sizeHint(self):
@@ -144,6 +158,10 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
 
 
 class _RowListWidget(QtWidgets.QListWidget):
+    _read_only = False
+    _row_actions = _DEFAULT_ACTIONS
+    _show_empty_add = True
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._prototype: _ListRow | None = None
@@ -162,9 +180,10 @@ class _RowListWidget(QtWidgets.QListWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addStretch()
         layout.addWidget(Label("No items yet", variant="caption"))
-        add = AddButton(text="Add row")
-        add.clicked.connect(self._add_first)
-        layout.addWidget(add)
+        if self._show_empty_add:
+            self._empty_add = AddButton(text="Add row")
+            self._empty_add.clicked.connect(self._add_first)
+            layout.addWidget(self._empty_add)
         layout.addStretch()
         self.model().rowsInserted.connect(self._update_empty)
         self.model().rowsRemoved.connect(self._update_empty)
@@ -176,10 +195,12 @@ class _RowListWidget(QtWidgets.QListWidget):
         self._redo: list[tuple[_RowItem, int, int | None]] = []
         self._replaying = False
         self.model().rowsMoved.connect(self._record_move)
-        for key, step in (("Alt+Up", -1), ("Alt+Down", 1)):
+        self._move_shortcuts = []
+        for key, slot in (("Alt+Up", self._move_up), ("Alt+Down", self._move_down)):
             shortcut = QtGui.QShortcut(QtGui.QKeySequence(key), self)
             shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcut.activated.connect(lambda offset=step: self._move_current(offset))
+            shortcut.activated.connect(slot)
+            self._move_shortcuts.append(shortcut)
 
     def _set_prototype(self, row: _ListRow) -> None:
         self._prototype = row
@@ -201,8 +222,8 @@ class _RowListWidget(QtWidgets.QListWidget):
         self._focus_editor(self.currentItem())
 
     def _attach(self, item: _RowItem, widget: _ListRow) -> _ListRow:
-        widget.remove_button.clicked.connect(lambda: self.remove(item))
-        widget.duplicate_button.clicked.connect(lambda: self.duplicate(item))
+        for button in widget._actions.values():
+            button.clicked.connect(self._button_clicked)
         widget.index = QPersistentModelIndex(self.indexFromItem(item))
         self.setItemWidget(item, widget)
         item.setSizeHint(widget.sizeHint())
@@ -210,6 +231,23 @@ class _RowListWidget(QtWidgets.QListWidget):
             # Hit testing can follow activation in the same mouse event.
             widget.setGeometry(self.visualItemRect(item))
         return widget
+
+    def _button_clicked(self) -> None:
+        button = self.sender()
+        index = button.parentWidget().index
+        if index.isValid():
+            self._run_action(self.item(index.row()), button.property("rowAction"))
+
+    def _run_action(self, item: _RowItem, action: str) -> None:
+        if self._read_only:
+            return
+        if action == "edit":
+            self.setCurrentItem(item)
+            self._focus_editor(item)
+        elif action == "duplicate":
+            self.duplicate(item)
+        elif action in ("remove", "delete"):
+            self.remove(item)
 
     def _insert_row(self, item: _RowItem, row: int | None, widget: _ListRow | None = None) -> None:
         if not self._replaying:
@@ -260,7 +298,7 @@ class _RowListWidget(QtWidgets.QListWidget):
         height = sum(self.sizeHintForRow(i) for i in range(self.count()))
         if not self.count():
             height = self._empty.sizeHint().height()
-        self.setFixedHeight(max(self.minimumSizeHint().height(), height + 2 * self.frameWidth()))
+        super().setFixedHeight(max(self.minimumSizeHint().height(), height + 2 * self.frameWidth()))
 
     def clear(self) -> None:
         self._undo.clear()
@@ -272,6 +310,12 @@ class _RowListWidget(QtWidgets.QListWidget):
             position = destination - int(destination > start)
             self._undo.append((self.item(position), start, position))
             self._redo.clear()
+
+    def _move_up(self) -> None:
+        self._move_current(-1)
+
+    def _move_down(self) -> None:
+        self._move_current(1)
 
     def _move_current(self, offset: int) -> None:
         focus = QtWidgets.QApplication.focusWidget()
@@ -326,37 +370,217 @@ class _RowListWidget(QtWidgets.QListWidget):
 
     def keyPressEvent(self, event) -> None:
         # Child editors get first refusal on their native editing shortcuts.
-        if event.matches(QtGui.QKeySequence.StandardKey.Undo):
+        if self._read_only:
+            super().keyPressEvent(event)
+        elif event.matches(QtGui.QKeySequence.StandardKey.Undo):
             self.undo()
         elif event.matches(QtGui.QKeySequence.StandardKey.Redo):
             self.redo()
         elif self.currentItem() and event.key() in (Qt.Key.Key_F2, Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._focus_editor(self.currentItem())
-        elif self.currentItem() and event.key() == Qt.Key.Key_Delete:
+        elif (self.currentItem() and event.key() == Qt.Key.Key_Delete
+              and ("remove" in self._row_actions or "delete" in self._row_actions)):
             self.remove(self.currentItem())
         else:
             super().keyPressEvent(event)
 
 
-class EditableStringListWidget(_RowListWidget):
-    """Paint inactive strings with the delegate, editing one row at a time."""
+class LineEditListWidget(_RowListWidget):
+    """Single-line settings with optional row actions and application-owned insertion.
 
-    def __init__(self, parent=None) -> None:
+    With an edit action, double-click or press F2 to start editing. Without
+    it, a single click edits the text. Read-only mode locks user changes
+    while still allowing the host to load values.
+    """
+
+    valuesChanged = pyqtSignal(list)
+    _show_empty_add = False
+
+    def __init__(
+        self, parent: QtWidgets.QWidget | None = None, *, items: Iterable[str] = (),
+        reorderable: bool = False, read_only: bool = False,
+        actions: Sequence[_RowAction] = ("edit", "duplicate", "delete"), fit_to_contents: bool = True,
+    ) -> None:
         super().__init__(parent)
-        self.setMaximumHeight(200)
+        self._row_actions = tuple(actions)
+        if any(action not in _ACTION_BUTTONS for action in self._row_actions):
+            raise ValueError(f"Unknown row action. Choose from {tuple(_ACTION_BUTTONS)}")
+        if len(set(self._row_actions)) != len(self._row_actions):
+            raise ValueError("Row actions must be unique")
+        self._read_only = read_only
+        self._reorderable = reorderable
+        self._height_limits: tuple[int, int, Qt.ScrollBarPolicy] | None = None
+        self._height_timer = QTimer(self)
+        self._height_timer.setSingleShot(True)
+        self._height_timer.timeout.connect(self.updateHeight)
         self._active = QPersistentModelIndex()
+        self._new_item = QPersistentModelIndex()
+        self._pressed_action: tuple[QPersistentModelIndex, IconButton] | None = None
         self._set_prototype(self._make_row([""]))
+        self._update_interaction()
+        model = self.model()
+        for signal in (model.rowsInserted, model.rowsRemoved, model.modelReset, model.rowsMoved):
+            signal.connect(self._notify_values)
+        for signal in (model.rowsInserted, model.rowsRemoved, model.modelReset, model.dataChanged):
+            signal.connect(self._schedule_height)
+        self.from_list(items)
+        self.setFitToContents(fit_to_contents)
+
+    def isReadOnly(self) -> bool:
+        return self._read_only
+
+    def setReadOnly(self, read_only: bool) -> None:
+        if self._read_only != read_only:
+            if read_only and self._active.isValid():
+                self.setFocus()
+                self._release_editor()
+            self._read_only = read_only
+            self._update_interaction()
+
+    def isReorderable(self) -> bool:
+        return self._reorderable
+
+    def setReorderable(self, reorderable: bool) -> None:
+        if self._reorderable != reorderable:
+            self._reorderable = reorderable
+            self._update_interaction()
+
+    def _configure_row(self, row: _ListRow) -> None:
+        row.handle.setVisible(self._reorderable and not self._read_only)
+        row.editors[0].setReadOnly(self._read_only)
+        for button in row._actions.values():
+            button.setVisible(not self._read_only)
+
+    def _update_interaction(self) -> None:
+        can_move = self._reorderable and not self._read_only
+        self.setDragDropMode(self.DragDropMode.InternalMove if can_move else self.DragDropMode.NoDragDrop)
+        for shortcut in self._move_shortcuts:
+            shortcut.setEnabled(can_move)
+        if self._show_empty_add:
+            self._empty_add.setVisible(not self._read_only)
+        for row in self.findChildren(_ListRow):
+            self._configure_row(row)
+        self.scheduleDelayedItemsLayout()
+        self.viewport().update()
+        self._schedule_height()
+
+    def fitsToContents(self) -> bool:
+        return self._height_limits is not None
+
+    def setFitToContents(self, enabled: bool) -> None:
+        """Track the rows' total height, or restore the previous height limits."""
+        if enabled and not self.fitsToContents():
+            self._height_limits = self.minimumHeight(), self.maximumHeight(), self.verticalScrollBarPolicy()
+            # Keep right-aligned actions still while a batch of insertions
+            # waits for the next layout pass.
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.updateHeight()
+        elif not enabled and self._height_limits is not None:
+            self._height_timer.stop()
+            minimum, maximum, policy = self._height_limits
+            self._height_limits = None
+            self.setVerticalScrollBarPolicy(policy)
+            self.setMinimumHeight(minimum)
+            self.setMaximumHeight(maximum)
+
+    def setFixedHeight(self, height: int) -> None:
+        """Switch from fitting content to a fixed viewport with automatic scrolling."""
+        self.setFitToContents(False)
+        super().setFixedHeight(height)
+
+    def _schedule_height(self) -> None:
+        if self.fitsToContents():
+            self._height_timer.start(0)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Hidden pages can miss layout requests during density changes.
+        self._schedule_height()
+
+    def _notify_values(self) -> None:
+        if not self.signalsBlocked() and self.receivers(self.valuesChanged):
+            self.valuesChanged.emit(self.to_list())
 
     def _make_row(self, values: Sequence) -> _ListRow:
         edit = LineEdit(values[0])
         edit.setObjectName("lineEdit")
         edit.setFrame(False)
-        return _ListRow([edit])
+        row = _ListRow([edit], self._row_actions)
+        self._configure_row(row)
+        edit.installEventFilter(self)
+        edit.textChanged.connect(self._notify_values)
+        return row
 
     def addRow(self, text: str = "", row: int | None = None) -> None:
+        """Insert at row, appending by default. This does not take focus."""
+        if not isinstance(text, str):
+            raise TypeError("Expected a string")
         item = _RowItem([text])
         item.setData(Qt.ItemDataRole.AccessibleTextRole, text)
         self._insert_row(item, row)
+
+    def addAndEditRow(self) -> None:
+        """Append a blank row and focus it. Escape abandons the new row."""
+        if not self._read_only:
+            self.addRow()
+            self.editRow(self.count() - 1)
+            self._new_item = QPersistentModelIndex(self.currentIndex())
+
+    def _item_at(self, row: int) -> _RowItem:
+        item = self.item(row)
+        if item is None:
+            raise IndexError(row)
+        return item
+
+    def editRow(self, row: int) -> None:
+        """Start editing a row using the same action as the pencil button."""
+        self._run_action(self._item_at(row), "edit")
+
+    def lineEdit(self, row: int) -> LineEdit:
+        """Keep a live QLineEdit on this row for direct access."""
+        return self.itemWidget(self._item_at(row)).editors[0]
+
+    def rowText(self, row: int) -> str:
+        return self._values(self._item_at(row))[0]
+
+    def setRowText(self, row: int, text: str) -> None:
+        """Update a value without creating an editor for an inactive row."""
+        if not isinstance(text, str):
+            raise TypeError("Expected a string")
+        item = self._item_at(row)
+        widget = self.indexWidget(self.indexFromItem(item))
+        if widget:
+            widget.editors[0].setText(text)
+        elif item.values[0] != text:
+            item.values = [text]
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, text)
+            self._notify_values()
+
+    def removeRow(self, row: int) -> None:
+        self.remove(self._item_at(row))
+
+    def duplicateRow(self, row: int) -> None:
+        self.duplicate(self._item_at(row))
+
+    def moveRow(self, source: int, target: int) -> None:
+        """Move a row to its final zero-based position."""
+        self._item_at(source)
+        self._item_at(target)
+        if source != target:
+            self._move(source, target)
+
+    def from_list(self, data: Iterable[str]) -> None:
+        """Validate all values before replacing the list and resetting history."""
+        if isinstance(data, (str, bytes)):
+            raise TypeError("Expected an iterable of strings")
+        values = list(data)
+        if not all(isinstance(value, str) for value in values):
+            raise TypeError("Expected an iterable of strings")
+        with QSignalBlocker(self):
+            self.clear()
+            for text in values:
+                self.addRow(text)
+        self._notify_values()
 
     def _values(self, item: _RowItem) -> list[str]:
         widget = self.indexWidget(self.indexFromItem(item))
@@ -374,15 +598,19 @@ class EditableStringListWidget(_RowListWidget):
         row = self._prototype
         row.resize(size)
         row.layout().activate()
+        row.layout().setGeometry(row.rect())
         return row
 
     def _paint_inactive(self, painter, option, index) -> None:
         row = self._layout_row(option.rect.size())
         painter.save()
         painter.translate(option.rect.topLeft())
-        buttons = [row.handle]
-        if option.state & QtWidgets.QStyle.StateFlag.State_MouseOver:
-            buttons.extend(row._actions)
+        state = QtWidgets.QStyle.StateFlag
+        if option.state & state.State_MouseOver:
+            painter.fillRect(row.rect(), option.palette.alternateBase())
+        buttons = [] if row.handle.isHidden() else [row.handle]
+        if not self._read_only and option.state & (state.State_MouseOver | state.State_HasFocus):
+            buttons.extend(row._actions.values())
         for button in buttons:
             target = button.geometry()
             target.setSize(button.iconSize())
@@ -405,39 +633,116 @@ class EditableStringListWidget(_RowListWidget):
         if row and row.isAncestorOf(QtWidgets.QApplication.focusWidget()):
             return
         self._active = QPersistentModelIndex()
+        self._new_item = QPersistentModelIndex()
         if row and not item.pinned:
             item.values = self._values(item)
             item.setData(Qt.ItemDataRole.AccessibleTextRole, item.values[0])
             self.removeItemWidget(item)
 
     def _focus_editor(self, item: _RowItem) -> None:
+        if self._read_only:
+            return
+        if self._active.isValid() and self._active.row() != self.row(item):
+            self.setFocus()
         self._release_editor()
+        self.scrollToItem(item)
         row = self._editor(item)
         if not item.pinned and self._active != row.index:
             self._active = row.index
             row.focusLeft.connect(self._release_editor, Qt.ConnectionType.QueuedConnection)
         row.editors[0].setFocus()
+        if "edit" in self._row_actions:
+            row.editors[0].selectAll()
 
-    def mousePressEvent(self, event) -> None:
+    def keyPressEvent(self, event) -> None:
+        if self.currentItem() and event.matches(QtGui.QKeySequence.StandardKey.Copy):
+            QtWidgets.QApplication.clipboard().setText(self.rowText(self.currentRow()))
+            return
+        super().keyPressEvent(event)
+
+    def eventFilter(self, source, event) -> bool:
+        if isinstance(source, _ListRow) and event.type() == QEvent.Type.LayoutRequest:
+            self._schedule_height()
+        elif isinstance(source, LineEdit) and not self._read_only:
+            if event.type() == QEvent.Type.FocusIn:
+                source.setProperty("originalText", source.text())
+            elif event.type() == QEvent.Type.KeyPress and event.key() in (
+                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter,
+            ):
+                if event.key() == Qt.Key.Key_Escape:
+                    new_row = self.indexWidget(QModelIndex(self._new_item)) if self._new_item.isValid() else None
+                    if new_row and new_row.isAncestorOf(source):
+                        self.takeItem(self._new_item.row())
+                    elif (text := source.property("originalText")) is not None:
+                        source.setText(text)
+                self.setFocus()
+                self._release_editor()
+                return True
+        return super().eventFilter(source, event)
+
+    def _action_at(self, point: QPoint) -> IconButton | None:
+        item = self.itemAt(point)
+        if item is None or self._read_only:
+            return None
+        rect = self.visualItemRect(item)
+        local = point - rect.topLeft()
+        row = self._layout_row(rect.size())
+        return next((button for button in row._actions.values() if button.geometry().contains(local)), None)
+
+    def viewportEvent(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip and (button := self._action_at(event.pos())):
+            QtWidgets.QToolTip.showText(event.globalPos(), button.toolTip(), self.viewport())
+            return True
+        return super().viewportEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
         point = event.position().toPoint()
         item = self.itemAt(point)
-        if item is not None and event.button() == Qt.MouseButton.LeftButton:
+        if (item and not self._read_only and "edit" in self._row_actions
+                and event.button() == Qt.MouseButton.LeftButton and not self._action_at(point)):
+            self.editRow(self.row(item))
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def mousePressEvent(self, event) -> None:
+        self._pressed_action = None
+        point = event.position().toPoint()
+        item = self.itemAt(point)
+        if item is not None and not self._read_only and event.button() == Qt.MouseButton.LeftButton:
+            if button := self._action_at(point):
+                self._pressed_action = QPersistentModelIndex(self.indexFromItem(item)), button
+                return
             rect = self.visualItemRect(item)
             local = point - rect.topLeft()
             row = self._layout_row(rect.size())
-            if row.remove_button.geometry().contains(local):
-                self.remove(item)
-                return
-            if row.duplicate_button.geometry().contains(local):
-                self.duplicate(item)
-                return
-            if row.editors[0].parentWidget().geometry().contains(local):
+            if "edit" not in self._row_actions and row.editors[0].parentWidget().geometry().contains(local):
                 self.setCurrentItem(item)
                 self._focus_editor(item)
                 edit = self._editor(item).editors[0]
                 edit.setCursorPosition(edit.cursorPositionAt(edit.mapFrom(self.viewport(), point)))
                 return
         super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        # A painted action should cancel on release outside, just like a real button.
+        if self._pressed_action is not None and event.button() == Qt.MouseButton.LeftButton:
+            index, button = self._pressed_action
+            self._pressed_action = None
+            point = event.position().toPoint()
+            if index.isValid() and index == self.indexAt(point) and button is self._action_at(point):
+                self._run_action(self.item(index.row()), button.property("rowAction"))
+            return
+        super().mouseReleaseEvent(event)
+
+
+class EditableStringListWidget(LineEditListWidget):
+    """Single-click editing with the original reorder, remove and duplicate controls."""
+
+    _show_empty_add = True
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent, reorderable=True, actions=_DEFAULT_ACTIONS, fit_to_contents=False)
+        self.setMaximumHeight(200)
 
 
 class DynamicRowListWidget(_RowListWidget):
@@ -499,7 +804,16 @@ class DynamicRowListWidget(_RowListWidget):
         self._visible = visible
 
     def _read(self, row: _ListRow) -> list:
+        from ..values import _read_value
+
         return [_read_value(widget) for widget in row.editors]
+
+    @staticmethod
+    def _write_editors(editors: Sequence[QtWidgets.QWidget], values: Sequence) -> None:
+        from ..values import _write_value
+
+        for widget, value in zip(editors, values):
+            _write_value(widget, value)
 
     def _values(self, item: _RowItem) -> list:
         row = self.indexWidget(self.indexFromItem(item))
@@ -511,8 +825,7 @@ class DynamicRowListWidget(_RowListWidget):
             raise TypeError("Expected a sequence of values per row")
         if len(values) != len(editors):
             raise ValueError(f"Expected {len(editors)} values per row, got {len(values)}")
-        for widget, value in zip(editors, values):
-            _write_value(widget, value)
+        self._write_editors(editors, values)
 
     def _make_row(self, values: Sequence) -> _ListRow:
         row = _ListRow(self.widget_factory())
@@ -555,8 +868,7 @@ class DynamicRowListWidget(_RowListWidget):
             self._populate(self._prototype, merged)
             item.values = self._read(self._prototype)
         else:
-            for widget, value in zip(row.editors, values):
-                _write_value(widget, value)
+            self._write_editors(row.editors, values)
 
     def from_list(self, data: list[list]) -> None:
         """Validate every row before replacing the current contents."""

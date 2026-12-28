@@ -11,8 +11,11 @@ os.environ["QT_FONT_DPI"] = "96"
 os.environ["QT_SCALE_FACTOR"] = "1"
 
 from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6.QtTest import QTest
 
-from pyqt_widget_kit import FileLineEdit, MultiSelectComboBox, OnOffButton, PillSelector, RegexLineEdit, apply_theme
+from pyqt_widget_kit import (
+    FileLineEdit, LineEditListWidget, MultiSelectComboBox, OnOffButton, PillSelector, RegexLineEdit, apply_theme,
+)
 from pyqt_widget_kit.gallery import WidgetGallery, _SWITCH_HEIGHTS
 
 
@@ -93,6 +96,20 @@ def input_checks(app: QtWidgets.QApplication, path: Path, density: str, check: b
     panel.close()
 
 
+def settings_list(gallery: WidgetGallery, path: Path, check: bool) -> None:
+    gallery.theme.setCurrentText("Dark")
+    gallery.density.setCurrentText("Dense")
+    gallery.navigation.button(3).click()
+    gallery.navigation.button(3).setFocus()
+    rows = gallery.findChild(LineEditListWidget, "excludedFiles")
+    for _ in range(8):
+        QtWidgets.QApplication.processEvents()
+    QTest.mouseMove(rows.viewport(), rows.visualItemRect(rows.item(0)).center())
+    QtWidgets.QApplication.processEvents()
+    assert not rows.verticalScrollBar().maximum()
+    capture(rows.parentWidget(), path, check)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Compare screenshots without writing files")
@@ -129,6 +146,7 @@ def main() -> None:
         page = gallery.pages.currentWidget()
         assert not page.verticalScrollBar().maximum() and not page.horizontalScrollBar().maximum(), name
         capture(gallery, output / f"{name}.png", args.check)
+    settings_list(gallery, output / "settings-list.png", args.check)
     gallery.close()
     gallery.deleteLater()
     app.sendPostedEvents(gallery, QtCore.QEvent.Type.DeferredDelete)

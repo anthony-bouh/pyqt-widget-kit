@@ -145,6 +145,28 @@ def test_action_customizations_and_accessible_labels():
     assert button.toolTip() == button.accessibleName() == "Import data"
 
 
+def test_database_file_icons_follow_the_extension_and_keep_version_labels():
+    field = kit.FileLineEdit(validation="external")
+    extensions = ("sqlite", "sqlite2", "sqlite3", "sqlitedb", "db", "db2", "db3", "s2db", "s3db", "sl2", "sl3", "sql")
+    for extension in extensions:
+        field.setText(f"backup.2026.{extension.upper()}")
+        assert field._icon_name == f"svg/file-icons/color/file-{extension}.svg"
+        assert not field._icon.pixmap().isNull()
+    field.setText("backup.sqlite4")
+    assert field._icon_name.endswith("/file-unknown.svg")
+
+    for variant in ("black", "color"):
+        images = {}
+        for extension in (*extensions, "unknown"):
+            path = resource_path(f"svg/file-icons/{variant}/file-{extension}.svg")
+            images[extension] = QtGui.QIcon(path).pixmap(64).toImage()
+            assert not images[extension].isNull(), path
+        assert all(images[ext] != images["unknown"] for ext in extensions)
+        assert images["sqlite"] != images["sqlite2"]
+        assert images["sqlite"] != images["sqlite3"]
+        assert images["sqlite2"] != images["sqlite3"]
+
+
 def test_reusable_actions_in_lists_inputs_and_charts():
     rows = EditableStringListWidget()
     rows.addRow("Keep")

@@ -22,7 +22,7 @@ QTextEdit[invalid="true"], QPlainTextEdit[invalid="true"] {
     border-color: $error;
 }
 /* Keep the names frameless without changing the row height for this density. */
-EditableStringListWidget QLineEdit#lineEdit {
+LineEditListWidget QLineEdit#lineEdit {
     background: transparent;
     border: none;
     margin: $border 0;

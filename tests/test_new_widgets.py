@@ -14,7 +14,7 @@ from PyQt6.QtTest import QSignalSpy, QTest
 
 from pyqt_widget_kit import (
     AutoWidthComboBox, DeleteButton, DirectoryLineEdit, DynamicRowListWidget, FileLineEdit, FloatSlider,
-    MultiSelectComboBox, OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit,
+    LineEditListWidget, MultiSelectComboBox, OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit,
     StringFilterLineEdit, apply_theme, resource_path, restore_theme,
 )
 
@@ -343,10 +343,12 @@ def test_gallery_pages_and_theme_switch(qapp):
             assert code.text() == f"OnOffButton(button_size={height})"
         gallery.toggle_sizes.button(0).click()
         assert switch.sizeHint() == automatic and code.text() == "OnOffButton()"
-        action = gallery.findChild(DeleteButton)
+        action = gallery.findChild(DeleteButton, "sampleDeleteButton")
+        settings = gallery.findChild(LineEditListWidget, "excludedFiles")
         assert switch.isChecked() and action.isEnabled()
         switch.click()
         assert not action.isEnabled()
+        assert settings.isEnabled() and settings.to_list()[0] == "**/.svn"
         switch.click()
         assert action.isEnabled()
         old = gallery.channels.palette().highlight().color()

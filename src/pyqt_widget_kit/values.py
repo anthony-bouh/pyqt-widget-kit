@@ -10,6 +10,7 @@ from typing import Any, Literal
 from PyQt6 import QtCore, QtWidgets
 
 from .composite._input_frame import InputFrame
+from .composite.list_widgets import LineEditListWidget
 from .controls.combo_boxes import SearchableComboBox
 from .composite.multi_select import MultiSelectComboBox
 from .composite.pill_selector import PillSelector
@@ -32,7 +33,7 @@ def _change_signal(widget: QtWidgets.QWidget, role: Role) -> QtCore.pyqtBoundSig
         return widget.toggled
     if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox, QtWidgets.QAbstractSlider, FloatSlider)):
         return widget.valueChanged
-    if isinstance(widget, RangeSlider):
+    if isinstance(widget, (RangeSlider, LineEditListWidget)):
         return widget.valuesChanged
     if isinstance(widget, (PillSelector, MultiSelectComboBox)):
         return widget.selectionChanged
@@ -41,6 +42,8 @@ def _change_signal(widget: QtWidgets.QWidget, role: Role) -> QtCore.pyqtBoundSig
 
 def _read_value(widget: QtWidgets.QWidget, role: Role | None = None) -> Any:
     """The internal None role preserves the 4.0 dynamic-row wire format."""
+    if isinstance(widget, LineEditListWidget):
+        return widget.to_list()
     if isinstance(widget, RangeSlider):
         return widget.values()
     if isinstance(widget, MultiSelectComboBox):
@@ -95,7 +98,9 @@ def _set_combo(widget: QtWidgets.QComboBox, value: Any, role: Role | None) -> No
 
 
 def _write_value(widget: QtWidgets.QWidget, value: Any, role: Role | None = None) -> None:
-    if isinstance(widget, RangeSlider):
+    if isinstance(widget, LineEditListWidget):
+        widget.from_list(value)
+    elif isinstance(widget, RangeSlider):
         lower, upper = value
         if not widget.minimum() <= lower <= upper <= widget.maximum():
             raise ValueError(f"Invalid slider interval: {value!r}")

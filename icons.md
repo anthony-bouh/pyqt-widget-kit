@@ -31,6 +31,7 @@ filled and outlined stars. Selected stars use the palette highlight color.
 | Bundled SVG | Where it appears | Symbol |
 | --- | --- | --- |
 | [grip-lines-horizontal.svg](src/pyqt_widget_kit/svg/grip-lines-horizontal.svg) | Row drag handle and chart Y grid toggle | Two horizontal lines |
+| [edit.svg](src/pyqt_widget_kit/svg/edit.svg) | Edit a settings list entry | Pencil |
 | [grip-lines-vertical.svg](src/pyqt_widget_kit/svg/grip-lines-vertical.svg) | Chart X grid toggle | Two vertical lines |
 | [square-crosshair.svg](src/pyqt_widget_kit/svg/square-crosshair.svg) | Chart crosshair toggle | Crosshair inside four corners |
 | [square-dashed-circle-plus.svg](src/pyqt_widget_kit/svg/square-dashed-circle-plus.svg) | Add a chart region | Dashed square with a plus badge |

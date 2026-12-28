@@ -7,6 +7,18 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-28
+
+### Added
+
+- `LineEditListWidget` supports settings lists with configurable row actions,
+  optional reordering, read-only mode and automatic or fixed height. The
+  application controls insertion with `addRow()` and `addAndEditRow()`.
+  Use `valuesChanged` or `value_adapter()` to track changes. Try **Excluded
+  files** on the gallery's **Editable lists** page.
+- Black and color file icons cover 12 more extensions, including `.sqlite`,
+  `.sqlite3`, `.db` and `.sql`. `FileLineEdit` selects them automatically.
+
 ## [5.0.0] - 2026-12-28
 
 ### Breaking changes in 5.0
@@ -254,7 +266,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.0.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.1.0...HEAD
+[5.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.0
 [5.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.0.0
 [4.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.1.0
 [4.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.0.0

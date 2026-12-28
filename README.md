@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.0.0`.
+This example uses `v5.1.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.0.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.1.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -331,6 +331,9 @@ channels.selectionChanged.connect(print)
   `isValid()` before using the path. File checks run after a 180 ms pause
   in typing. Pressing Enter, leaving the field, calling `setText()` or
   checking `isValid()` completes pending validation immediately.
+- File icons follow the extension regardless of case. SQLite databases
+  such as `archive.sqlite3` and `registry.db` use the bundled
+  [database icons](src/pyqt_widget_kit/svg/file-icons/README.md#database-files).
 - Read or write sliders with `value()` and `setValue(x)`, or `values()` and
   `setValues(low, high)`. Both support `setRange`, `setDecimals`, `setSingleStep`
   and `setSuffix`. Use the arrow keys to step, Home and End to move to a
@@ -373,9 +376,56 @@ Read the current rating with `value()` and reset it with `clear()`.
 See the [five- and ten-star examples](docs/themes/star-ratings.png) under
 **Values & choices** in the gallery.
 
+### Settings lists
+
+`LineEditListWidget` displays one string per row. The application controls
+insertion, including when the list is empty. Try **Excluded files** on the
+gallery's **Editable lists** page.
+
+![Excluded files with edit, duplicate and delete actions on the first row](docs/themes/settings-list.png)
+
+```python
+from pyqt_widget_kit import LineEditListWidget
+
+patterns = LineEditListWidget(
+    items=["**/.svn", "**/.hg", "**/.DS_Store", "**/Thumbs.db"],
+    reorderable=False,
+    read_only=False,
+    actions=("edit", "duplicate", "delete"),
+    fit_to_contents=True,
+)
+patterns.valuesChanged.connect(print)
+patterns.addRow("**/__pycache__", row=0)
+excluded_files = patterns.to_list()
+```
+
+- Connect an application action to `patterns.addAndEditRow` to append a blank
+  row and focus it. Enter accepts the edit. Escape restores the previous text
+  or discards a new row.
+- Hover or focus a row to reveal its actions on the right, in the order
+  supplied. Use `"remove"` for a minus icon or `"delete"` for a trash icon.
+  Both remove the entry from the list and support undo. Neither touches files.
+  With `"edit"`, use the pencil, double-click, F2 or Enter to edit. Omit
+  `"edit"` for single-click editing or use `actions=()` to hide all actions.
+- `setReorderable(True)` enables drag handles and Alt+Up or Alt+Down.
+  `setReadOnly(True)` locks editing, row actions and reordering. You can
+  still select and copy text, and the application can refresh the data.
+- The height follows the rows by default. Call `setFixedHeight(120)` for a
+  scrolling list. Toggle `setFitToContents(True)` and `setFitToContents(False)`
+  to switch between content height and the previous height limits.
+- Use `from_list(strings)` and `to_list()` to load and save settings, or
+  `value_adapter(patterns)` for form integration. `valuesChanged` sends the
+  current list on each change, including text while typing.
+
+Row indices start at zero. Use `rowText(i)`, `setRowText(i, text)`,
+`editRow(i)`, `duplicateRow(i)`, `removeRow(i)` and `moveRow(i, destination)`.
+`addRow(text)` appends by default. Pass `row=i` to insert at a specific
+position. `lineEdit(i)` keeps a live `QLineEdit` on that row for custom
+configuration. Other rows create their editors on demand.
+
 ### Reorderable lists
 
-Both editable lists append when you omit the row number. Use `row=0` to
+The two lists below append when you omit the row number. Use `row=0` to
 insert at the beginning. Click **Add row** in an empty list. Select a row
 and press F2 or Enter to edit it. Use Alt+Up or Alt+Down to move the row,
 or drag its handle. Delete removes the selected row when the list has focus.

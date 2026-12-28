@@ -7,7 +7,7 @@ from .line_edits import Condition, RegexLineEdit, StringFilterLineEdit
 from .multi_select import MultiSelectComboBox
 from .pill_selector import PillSelector
 from .sliders import FloatSlider, RangeSlider
-from .list_widgets import DynamicRowListWidget, EditableStringListWidget
+from .list_widgets import DynamicRowListWidget, EditableStringListWidget, LineEditListWidget
 
 if TYPE_CHECKING:
     from .figure_controls import FigureSettingsPanel
@@ -40,6 +40,6 @@ def __dir__() -> list[str]:
 __all__ = [
     "BaseFigureWidget", "Condition", "DirectoryLineEdit", "DynamicRowListWidget",
     "EditableStringListWidget", "FigureSettings", "FigureSettingsPanel", "FileLineEdit", "FloatSlider",
-    "MultiSelectComboBox", "PillSelector", "RangeSlider",
+    "LineEditListWidget", "MultiSelectComboBox", "PillSelector", "RangeSlider",
     "RegexLineEdit", "ScatterFigureWidget", "ScatterPointPayload", "StringFilterLineEdit",
 ]

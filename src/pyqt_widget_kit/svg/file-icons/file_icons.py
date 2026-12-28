@@ -2,7 +2,7 @@
 """Generate transparent file icons as self-contained SVG paths (Python 3.8+).
 
     python file_icons.py unknown --color "#64748B"
-    python file_icons.py xlsx docx html h5 py
+    python file_icons.py xlsx docx html h5 py sqlite sqlite3 db
     python file_icons.py csv --color "#008577" --out green
     python file_icons.py --all --palette --out color
     python file_icons.py --all --out black
@@ -25,12 +25,17 @@ PALETTE = {
     "png": "#704AC2", "css": "#2168B2", "zip": "#9D610C", "rar": "#864498",
     "csv": "#128060", "php": "#545D9C", "exe": "#394458", "htm": "#D34B16",
     "mpg": "#944195", "wav": "#09778C", "gif": "#BD3370", "git": "#DC4628",
-    "pdf": "#CD2532", "iso": "#486481",
+    "pdf": "#CD2532", "iso": "#486481", "sql": "#6851A2", "sqlite": "#0875A5",
 }
 PALETTE.update({
     "xlsx": PALETTE["xls"], "docx": PALETTE["doc"], "pptx": PALETTE["ppt"],
     "html": PALETTE["htm"], "jpeg": PALETTE["jpg"],
 })
+for suffix in ("sqlite2", "sqlite3", "sqlitedb", "db", "db2", "db3", "s2db", "s3db", "sl2", "sl3"):
+    PALETTE[suffix] = PALETTE["sqlite"]
+
+# The regular four-character prefix would render every SQLite variant as SQLI.
+SHORT_LABELS = {"sqlite": "SQL", "sqlite2": "SQL2", "sqlite3": "SQL3", "sqlitedb": "SQDB"}
 
 # The page outline and folded corner are based on the provided 24-unit templates.
 PAGE = ("M20.389 4.268L17.732 1.611C16.693 .572 15.313 0 13.843 0H7.5"
@@ -101,8 +106,11 @@ def validate_color(value):
 
 def palette_color(fmt):
     """Keep the family color for variants such as DOCM."""
+    fmt = extension(fmt)
     if fmt == "unknown":
         return "#64748B"
+    if fmt in PALETTE:
+        return PALETTE[fmt]
     return PALETTE.get(fmt[:MAX_LABEL_LENGTH], PALETTE.get(fmt[:3], "#475569"))
 
 
@@ -129,8 +137,8 @@ def label_path(label):
 def make_svg(fmt, color="#000000"):
     """Return SVG markup for one extension. No font files or packages needed."""
     fmt = extension(fmt)
-    label = "?" if fmt == "unknown" else fmt[:MAX_LABEL_LENGTH].upper()
-    title = "Unknown file type" if label == "?" else label
+    label = "?" if fmt == "unknown" else SHORT_LABELS.get(fmt, fmt[:MAX_LABEL_LENGTH].upper())
+    title = "Unknown file type" if label == "?" else fmt.upper()
     color = validate_color(color)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
