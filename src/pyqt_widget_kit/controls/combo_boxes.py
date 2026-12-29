@@ -108,9 +108,6 @@ class SearchableComboBox(ComboBox):
         # accepted. Inserting the edit on Return would activate it again.
         self.setInsertPolicy(QtWidgets.QComboBox.InsertPolicy.NoInsert)
 
-        # Set maximum visible items in dropdown
-        self.setMaxVisibleItems(max_visible_items)
-
         # Bound width for long matches without reserving more height than
         # Qt's minimum text row when the system uses a small font.
         self.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -129,8 +126,13 @@ class SearchableComboBox(ComboBox):
         completer.setCompletionMode(QtWidgets.QCompleter.CompletionMode.UnfilteredPopupCompletion)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
 
-        # Preserve the host's popup style, including any inherited list rules.
-        completer.popup().setMaximumWidth(600)
+        # QCompleter owns a separate window outside the combo's stylesheet scope.
+        popup = completer.popup()
+        popup.setProperty("pyqtWidgetKitRole", "combo-completion")
+        popup.setMouseTracking(True)
+        popup.setTextElideMode(self.view().textElideMode())
+        popup.setIconSize(self.iconSize())
+        self.view().iconSizeChanged.connect(popup.setIconSize)
 
         # connect signals
         if self.lineEdit() is None:
@@ -147,11 +149,18 @@ class SearchableComboBox(ComboBox):
             # directly to a sibling without sending the combo FocusOut.
             QtWidgets.QApplication.instance().focusChanged.connect(self._focus_changed)
         self.setCompleter(completer)
+        self.setMaxVisibleItems(max_visible_items)
         self.textActivated.connect(self.on_completer_activated)
 
         # Enable text elision in the line edit for long text
         if line_edit:
             line_edit.setCursorPosition(0)  # Show beginning of text when too long
+
+    def setMaxVisibleItems(self, maxItems: int) -> None:
+        """Use the same row limit for the dropdown and filtered suggestions."""
+        super().setMaxVisibleItems(maxItems)
+        if (completer := self.completer()) is not None:
+            completer.setMaxVisibleItems(self.maxVisibleItems())
 
     def setIconSize(self, size: QSize) -> None:
         """Preserve caller-specified icon dimensions across density changes."""
@@ -185,6 +194,20 @@ class SearchableComboBox(ComboBox):
             self.pFilterModel.setFilterRegularExpression("(?!)")
         else:
             self.pFilterModel.setFilterFixedString(text)
+        self._sync_completion_popup()
+
+    def _sync_completion_popup(self) -> None:
+        popup = self._completion_popup()
+        if popup is None or popup.property("pyqtWidgetKitRole") != "combo-completion":
+            return
+        if popup.font() != self.font():
+            popup.setFont(self.font())
+        if popup.layoutDirection() != self.layoutDirection():
+            popup.setLayoutDirection(self.layoutDirection())
+        # QCompleter reserves extra frame space that can expose part of the next row.
+        rows = min(self.maxVisibleItems(), self.pFilterModel.rowCount())
+        if rows:
+            popup.setMaximumHeight(rows * popup.sizeHintForRow(0) + 2 * popup.frameWidth())
 
     def _commit(self, index: int) -> None:
         # An exact match can be activated by both QComboBox and QCompleter

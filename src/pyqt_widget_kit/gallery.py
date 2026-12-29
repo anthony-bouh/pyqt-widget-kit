@@ -64,6 +64,15 @@ def _combo(labels: list[str]) -> QtWidgets.QComboBox:
     return box
 
 
+def _channel_model(parent: QtCore.QObject) -> QtCore.QStringListModel:
+    measurements = [
+        "Temperature", "Pressure", "Voltage", "Humidity", "Amplitude",
+        "Average", "Baseline", "Frequency", "Phase", "Power spectrum",
+    ]
+    channels = [f"{name} · Sensor {number:04d}" for name in measurements for number in range(1, 1001)]
+    return QtCore.QStringListModel(measurements + channels, parent)
+
+
 def _card(page: QtWidgets.QVBoxLayout, title: str, stretch: int = 0) -> QtWidgets.QVBoxLayout:
     frame = QtWidgets.QFrame()
     frame.setObjectName("card")
@@ -210,6 +219,7 @@ class WidgetGallery(QtWidgets.QWidget):
         content.addWidget(activity)
         self.navigation = QtWidgets.QButtonGroup(self)
         self.navigation.idClicked.connect(self._show_page)
+        self._channel_model = _channel_model(self)
         for index, (name, icon, build) in enumerate((
             ("Values & choices", "bars-progress", self._values),
             ("Files & filters", "folder", self._files),
@@ -286,8 +296,16 @@ class WidgetGallery(QtWidgets.QWidget):
         if self.comparison.isVisible() and self.comparison.currentIndex() == 0:
             self.comparison.file.setFocus()
 
+    def _channel_search(self) -> SearchableComboBox:
+        search = SearchableComboBox()
+        search.setModel(self._channel_model)
+        # All rows are single-line text. Avoid measuring every row on theme changes.
+        search.view().setUniformItemSizes(True)
+        search.completer().popup().setUniformItemSizes(True)
+        return search
+
     def _comparison(self, page) -> None:
-        self.comparison = ComparisonTabs()
+        self.comparison = ComparisonTabs(self._channel_search())
         page.addWidget(self.comparison, 1)
         self._watch(self.comparison.file.textChanged, "File")
         self._watch(self.comparison.conditions.textChanged, "Conditions")
@@ -304,8 +322,7 @@ class WidgetGallery(QtWidgets.QWidget):
         grid = GridLayout()
         layout.addLayout(grid)
         name = LineEdit("Morning run")
-        source = SearchableComboBox()
-        source.addItems(["Temperature", "Pressure", "Humidity"])
+        source = self._channel_search()
         count = SpinBox()
         count.setRange(1, 1000)
         count.setValue(100)
@@ -487,8 +504,9 @@ class WidgetGallery(QtWidgets.QWidget):
         layout = _card(page, "Combo boxes")
         auto = AutoWidthComboBox()
         auto.addItems(["Elapsed time", "Relative humidity", "Atmospheric pressure"])
-        search = SearchableComboBox()
-        search.addItems(["Amplitude", "Average", "Baseline", "Frequency", "Phase", "Power spectrum"])
+        search = self._channel_search()
+        search.setCurrentIndex(-1)
+        search.lineEdit().setPlaceholderText(f"Search {search.count():,} items by measurement or sensor number")
         history = HistoryComboBox()
         history.set_history(["Last experiment", "Room temperature", "Run 42"])
         history.lineEdit().setPlaceholderText("Enter to submit, Up to recall")

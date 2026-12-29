@@ -12,14 +12,14 @@ from .composite.sliders import FloatSlider, RangeSlider
 
 
 class ComparisonTabs(QtWidgets.QTabWidget):
-    def __init__(self) -> None:
+    def __init__(self, search: SearchableComboBox) -> None:
         super().__init__()
         self.setAccessibleName("Qt comparison")
-        self.addTab(self._pairs(), "Side by side")
+        self.addTab(self._pairs(search), "Side by side")
         self.addTab(self._controls(), "Standard controls")
         self.addTab(self._views(), "Views and menus")
 
-    def _pairs(self) -> QtWidgets.QWidget:
+    def _pairs(self, search: SearchableComboBox) -> QtWidgets.QWidget:
         page = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(page)
         grid.setContentsMargins(16, 14, 16, 16)
@@ -53,8 +53,15 @@ class ComparisonTabs(QtWidgets.QTabWidget):
         self.conditions.setText("count>=")
         pair(QtWidgets.QLineEdit(self.conditions.text()), self.conditions)
 
+        standard = QtWidgets.QComboBox()
+        standard.setModel(search.model())
+        standard.setSizeAdjustPolicy(search.sizeAdjustPolicy())
+        standard.setMinimumContentsLength(search.minimumContentsLength())
+        standard.view().setUniformItemSizes(True)
+        pair(standard, search)
+
         names = ["Temperature", "Pressure", "Voltage"]
-        for box in (SearchableComboBox(), HistoryComboBox(), MultiSelectComboBox()):
+        for box in (HistoryComboBox(), MultiSelectComboBox()):
             standard = QtWidgets.QComboBox()
             standard.addItems(names)
             if isinstance(box, MultiSelectComboBox):

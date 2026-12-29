@@ -76,6 +76,57 @@ def _check_alignment(pairs):
             assert editor.cursorRect().center().y() == standard.cursorRect().center().y()
 
 
+def test_search_suggestions_match_the_dropdown_after_theme_changes(app):
+    app.setStyle("Fusion")
+    box = SearchableComboBox(max_visible_items=5)
+    box.addItems([f"Sensor {i:03d}" for i in range(30)])
+    box.setFixedWidth(640)
+    box.move(10, 10)
+    box.show()
+    try:
+        for theme, density in (("light", "comfortable"), ("dark", "dense"), ("light", "compact")):
+            apply_theme(app, theme, density=density)
+            if density == "dense":
+                box.setMaxVisibleItems(8)
+                box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+                font = box.font()
+                font.setPixelSize(18)
+                box.setFont(font)
+            _settle(app)
+            box.showPopup()
+            _settle(app)
+            dropdown = box.view()
+            size = dropdown.window().size()
+            row_height = dropdown.sizeHintForRow(0)
+            box.hidePopup()
+            box.activateWindow()
+            _settle(app)
+            box.setFocus()
+            box.lineEdit().selectAll()
+            QTest.keyClicks(box, "sen")
+            _settle(app)
+            popup = box.completer().popup()
+            assert popup.isVisible()
+            assert popup.size() == size
+            assert popup.sizeHintForRow(0) == row_height
+            assert popup.iconSize() == dropdown.iconSize()
+            assert popup.textElideMode() == dropdown.textElideMode()
+            assert popup.layoutDirection() == dropdown.layoutDirection()
+            assert box.completer().maxVisibleItems() == box.maxVisibleItems()
+            assert popup.palette().base() == dropdown.palette().base()
+            assert popup.palette().highlight() == dropdown.palette().highlight()
+            QTest.keyClicks(box, "sor 029")
+            _settle(app)
+            assert popup.viewport().height() == row_height
+            QTest.keyClick(box, Qt.Key.Key_Backspace)
+            _settle(app)
+            assert popup.size() == size
+            QTest.keyClick(popup, Qt.Key.Key_Escape)
+    finally:
+        box.close()
+        box.deleteLater()
+
+
 @pytest.mark.parametrize("style", ["Fusion", "Windows"])
 @pytest.mark.parametrize("custom_palette", [False, True])
 def test_host_appearance_survives_widget_use(app, style, custom_palette):

@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.1.0`.
+This example uses `v5.1.1`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.1.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.1.1"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -353,6 +353,10 @@ channels.selectionChanged.connect(print)
   options** in the regex field to change case or multiple-pattern settings.
 - `SearchableComboBox` searches existing items. Accepting a suggestion emits
   `activated` once. Pressing Enter on free text leaves the list unchanged.
+  The dropdown and filtered suggestions show up to 10 rows by default.
+  Use `SearchableComboBox(max_visible_items=15)` or call `setMaxVisibleItems(15)`
+  to change both limits. Try searching for `0999` in the gallery under
+  **Menus & buttons** to see all measurements for one sensor.
 - In `HistoryComboBox`, press Up to browse older entries and Down to return
   to the draft.
 

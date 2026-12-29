@@ -10,7 +10,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 
-from pyqt_widget_kit import IconButton, apply_theme, restore_theme
+from pyqt_widget_kit import IconButton, IconMenuButton, apply_theme, restore_theme
 
 
 @pytest.fixture
@@ -43,6 +43,24 @@ def _render(button, scale):
     pixmap.fill(Qt.GlobalColor.transparent)
     button.render(pixmap)
     return pixmap.toImage()
+
+
+@pytest.mark.parametrize("variant", ["default", "flat"])
+def test_icon_menu_button_centers_dots_without_an_extra_arrow(app, variant):
+    menu = QtWidgets.QMenu()
+    menu.addAction("Copy")
+    button = IconMenuButton(menu, "More actions", variant=variant)
+    dots = IconButton("svg/dots.svg", variant=variant)
+    for density in ("native", "dense", "compact", "comfortable"):
+        apply_theme(app, "dark", density=density)
+        for scale in (1.0, 1.5):
+            assert _render(button, scale) == _render(dots, scale)
+
+    assert button.menu() is menu
+    button.setText("More")
+    option = QtWidgets.QStyleOptionButton()
+    button.initStyleOption(option)
+    assert option.features & QtWidgets.QStyleOptionButton.ButtonFeature.HasMenu
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.5])

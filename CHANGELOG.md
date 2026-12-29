@@ -7,6 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.1] - 2026-12-29
+
+### Changed
+
+- The gallery's searchable combo boxes now contain 10,010 choices. Try
+  `Frequency` or `0999` in **Menus & buttons** to filter by measurement or sensor.
+
+### Fixed
+
+- `IconMenuButton` now centers its three dots without an overlapping menu
+  arrow. Buttons with a text label keep the arrow.
+- `SearchableComboBox` suggestions now use the same width, row spacing and
+  visible item limit as the dropdown opened with the arrow. Set the limit
+  with `max_visible_items` or `setMaxVisibleItems()`.
+
 ## [5.1.0] - 2026-12-28
 
 ### Added
@@ -266,7 +281,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.1.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.1.1...HEAD
+[5.1.1]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.1
 [5.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.0
 [5.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.0.0
 [4.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v4.1.0

@@ -491,6 +491,12 @@ class IconMenuButton(IconButton):
         super().__init__("svg/dots.svg", tooltip, *args, **kwargs)
         self.setMenu(menu)
 
+    def initStyleOption(self, option: QtWidgets.QStyleOptionButton) -> None:
+        super().initStyleOption(option)
+        # The dots already indicate a menu. Qt's arrow shifts them off center.
+        if not option.text:
+            option.features &= ~QtWidgets.QStyleOptionButton.ButtonFeature.HasMenu
+
 
 class UpDownButton(IconButton):
     """A toggle button that switches between up and down states with corresponding icons and tooltips."""

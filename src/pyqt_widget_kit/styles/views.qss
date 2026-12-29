@@ -13,7 +13,8 @@ QTableView:disabled, QTreeView:disabled, QListView:disabled { color: $muted; }
 QTableView::item:hover:!selected, QTreeView::item:hover:!selected, QListView::item:hover:!selected {
     background: palette(alternate-base);
 }
-QTreeView::item, .QListWidget::item, QComboBox QAbstractItemView::item {
+QTreeView::item, .QListWidget::item, QComboBox QAbstractItemView::item,
+QListView[pyqtWidgetKitRole="combo-completion"]::item {
     padding: $small;
 }
 QHeaderView, QHeaderView::section, QTableCornerButton::section {
