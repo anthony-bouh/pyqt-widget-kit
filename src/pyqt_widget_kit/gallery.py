@@ -12,7 +12,7 @@ from PyQt6.QtCore import Qt
 from . import (
     ACCENTS, DENSITIES, THEMES, CheckBox, ComboBox, DoubleSpinBox, GridLayout, LineEdit, SpinBox, design_metrics,
     AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, Button, ClearButton, ConfirmButton,
-    DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
+    DateLineEdit, DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
     EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
     HBoxLayout, HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, Label, LineEditListWidget, MultiSelectComboBox,
     OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit, RemoveButton, RightLeftButton,
@@ -439,7 +439,12 @@ class WidgetGallery(QtWidgets.QWidget):
             _field(layout, name, field)
             self._watch(signal, name)
         layout.addWidget(_SignalPreview(gain, interval, opacity))
-        layout = _card(page, "Selections and ratings")
+        layout = _card(page, "Dates, selections and ratings")
+        layout.setSpacing(9)
+        date = DateLineEdit()
+        date.setPlaceholderText("Try 2/6/26, 2/6 or 6-2 and press Enter")
+        _field(layout, "Date", date)
+        self._watch(date.textChanged, "Date")
         self.channels = MultiSelectComboBox(
             items=["Temperature", "Pressure", "Humidity", "Voltage", "Current", "Power", "Frequency"]
         )

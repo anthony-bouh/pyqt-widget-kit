@@ -8,7 +8,7 @@ from .design import (
 )
 from .controls import (
     AddButton, AutoWidthComboBox, BrowseButton, Button, CheckBox, ClearButton, ComboBox, ConfirmButton,
-    DeleteButton, DoubleSpinBox, DuplicateButton, HistoryComboBox, IconButton, IconMenuButton, LineEdit,
+    DateLineEdit, DeleteButton, DoubleSpinBox, DuplicateButton, HistoryComboBox, IconButton, IconMenuButton, LineEdit,
     HorizontalSlider, OnOffButton, PillButton, PlainTextEdit, RemoveButton, RightLeftButton, SearchableComboBox, SpinBox,
     StarRatingWidget, TextEdit, UpDownButton, set_invalid,
 )
@@ -44,7 +44,7 @@ def __dir__() -> list[str]:
 __all__ = [
     "ACCENTS", "AddButton", "AutoWidthComboBox", "BaseFigureWidget", "BrowseButton", "Button",
     "ButtonVariant", "CheckBox", "ClearButton", "ComboBox", "Condition", "ConfirmButton",
-    "DEFAULT_ACCENT", "DENSITIES", "DeleteButton", "Density", "DesignMetrics", "DirectoryLineEdit",
+    "DEFAULT_ACCENT", "DENSITIES", "DateLineEdit", "DeleteButton", "Density", "DesignMetrics", "DirectoryLineEdit",
     "DoubleSpinBox", "DuplicateButton", "DynamicRowListWidget", "EditableStringListWidget",
     "FigureSettings", "FigureSettingsPanel", "FileLineEdit", "FloatSlider", "FlowLayout", "FormLayout",
     "GridLayout", "HBoxLayout", "HistoryComboBox", "HorizontalSlider", "IconButton", "IconMenuButton", "Label",

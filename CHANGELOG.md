@@ -7,6 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-29
+
+### Added
+
+- `DateLineEdit` expands typed or pasted dates to `DD/MM/YYYY` on Enter or
+  focus loss without a calendar popup. Both `2/6` and `6-2` mean 2 June of
+  the current year. Use `2/6/26` or `2026-06-02` for 2 June 2026. Invalid
+  dates stay visible for correction. Try **Date** under **Values & choices**
+  in the gallery.
+
 ## [5.1.1] - 2026-12-29
 
 ### Changed
@@ -281,7 +291,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.1.1...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.2.0...HEAD
+[5.2.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.2.0
 [5.1.1]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.1
 [5.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.0
 [5.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.0.0

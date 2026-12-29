@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.1.1`.
+This example uses `v5.2.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.1.1"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.2.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -359,6 +359,31 @@ channels.selectionChanged.connect(print)
   **Menus & buttons** to see all measurements for one sensor.
 - In `HistoryComboBox`, press Up to browse older entries and Down to return
   to the draft.
+
+### Quick date entry
+
+`DateLineEdit` is a plain `QLineEdit` with no calendar popup. Type or paste a
+date, then press Enter or leave the field to expand it to `DD/MM/YYYY`.
+Calling `setText()` formats the string immediately.
+
+```python
+from pyqt_widget_kit import DateLineEdit
+
+field = DateLineEdit()
+field.setText("2/6/26")
+assert field.text() == "02/06/2026"
+```
+
+| Input order | Examples for 2 June |
+| --- | --- |
+| Day/month/year or day.month.year | `2/6`, `2/6/26`, `2.6.2026` |
+| Year-month-day | `6-2`, `26-6-2`, `2026-06-02` |
+| DDMM, DDMMYY or DDMMYYYY | `0206`, `020626`, `02062026` |
+
+Omitting the year uses the current year. Two-digit years mean 2000 to 2099.
+Invalid dates such as `31/4` stay visible for correction and `isValid()`
+returns `False`. An empty field is valid. Try **Date** under **Values & choices**
+in the gallery.
 
 ### Star ratings
 
