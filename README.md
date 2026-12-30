@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.3.0`.
+This example uses `v5.4.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.3.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.4.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -714,7 +714,7 @@ app.exec()
   The optional `size=` limits the icon's edge in logical pixels. Qt widgets
   still control the space they allocate with `setIconSize()`.
 
-Open **Icons** in the [gallery](#quick-use) to search all 157 icons,
+Open **Icons** in the [gallery](#quick-use) to search all 161 icons,
 filter by category and preview sizes and colors. Select **Copy code** to
 copy the import and the call for the selected icon.
 

@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-30
+
+### Added
+
+- Four new SVG icons bring the catalog to 161. Use `icons.building_shield()`,
+  `icons.confirmed_user()`, `icons.mail()` and `icons.result_folder()`.
+  Search for them under **Icons** in the gallery to preview sizes and
+  colors and copy the Python code.
+
 ## [5.3.0] - 2026-12-30
 
 ### Added
@@ -318,7 +327,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.3.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.4.0...HEAD
+[5.4.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.4.0
 [5.3.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.3.0
 [5.2.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.2.0
 [5.1.1]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.1
