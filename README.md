@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.2.0`.
+This example uses `v5.3.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.2.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.3.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -82,6 +82,7 @@ into separate packages. You can still import all public names from the root.
 | [composite](src/pyqt_widget_kit/composite) | File and search inputs, lists, multiple selections, numeric sliders and graphs |
 | [layouts](src/pyqt_widget_kit/layouts) | Boxes, forms, grids, wrapping rows and equal-width actions |
 | [styles](src/pyqt_widget_kit/styles) | QSS templates for Qt and kit widgets |
+| [icons.py](src/pyqt_widget_kit/icons.py) | Named SVG icons for standard Qt and kit widgets |
 | [theme.py](src/pyqt_widget_kit/theme.py) | Application palette, stylesheet, system appearance changes and restoration |
 | [values.py](src/pyqt_widget_kit/values.py) | Reading and writing typed field values |
 
@@ -360,6 +361,135 @@ channels.selectionChanged.connect(print)
 - In `HistoryComboBox`, press Up to browse older entries and Down to return
   to the draft.
 
+### ChatGPT Instant regex assistant (beta)
+
+Run `python -m pyqt_widget_kit.gallery` and open **Files & filters**.
+Under **ChatGPT Instant**, enter your OpenAI API key in the masked field.
+The gallery uses it for this session and never saves it to settings.
+If you have set `OPENAI_API_KEY`, leave the key field empty.
+
+Focus the pattern field and press **Ctrl+Space** or click the lightbulb.
+The panel opens with a copy of the active filter. Edit **Pattern** to see
+**Match** or **No match** beside each sample as you type. Scroll through
+100 local examples, including mixed case, different ID lengths and extra
+suffixes. Change `^sensor_` to `^sensor_temp_` to narrow the results from
+50 matches to 17. A syntax error disables **Apply** until you fix it.
+
+To revise that draft, choose **Modify**, type “Require exactly three
+digits at the end” and click **Ask AI**. The pattern `^sensor_temp_\d{3}$`
+matches 12 examples. You can edit the response, undo it in **Pattern**,
+or ask for another change. **Fix**, **Simplify** and
+**Explain** also use the current draft. To start fresh, choose **Generate**
+or **From examples**. The gallery's **Temperature sensors** button fills
+in an example instruction.
+
+![Regex assistant showing 12 matches out of 100 local samples using a simulated response](docs/themes/regex-assistant.png)
+
+To enable the assistant in your own application, set `OPENAI_API_KEY` in
+its environment and create the widget after constructing a `QApplication`.
+
+```python
+from pyqt_widget_kit import OpenAIRegexAssistant, RegexLineEdit
+
+field = RegexLineEdit(assistant=OpenAIRegexAssistant(), clear_button=True)
+field.setSamples(["sensor_temp_001", "sensor_temp_024", "sensor_pressure_003", "motor_speed_001"])
+field.suggestionApplied.connect(print)
+field.assistanceFailed.connect(print)
+```
+
+- The default model is [ChatGPT Instant (`chat-latest`)](https://developers.openai.com/api/docs/models/chat-latest).
+  The provider calls the OpenAI Responses API over HTTPS with `store=False`.
+  [API usage is billed separately from ChatGPT](https://developers.openai.com/api/docs/quickstart).
+  You can supply a specific model with `model=` and an in-memory key with
+  `api_key=`. Keep credentials out of source code and distributed applications.
+- For [HTTP 429](https://help.openai.com/en/articles/5955604-troubleshooting-api-rate-limits-and-429-errors),
+  the panel shows the recognized OpenAI error code. Wait for the suggested
+  interval on a temporary rate limit. For quota or spending errors, check
+  [API billing](https://platform.openai.com/account/billing/overview) and
+  [limits](https://platform.openai.com/settings/organization/limits) for the
+  organization and project that own the key. The widget never retries automatically.
+- Only **Ask AI** or Enter in the instruction field sends the action,
+  instruction, draft pattern and case and multiple-pattern settings to
+  OpenAI. Examples typed into the instruction are sent too.
+- The widget keeps the first 100 strings from `setSamples()` on your
+  machine. After a 150 ms pause in typing, it checks them with Python
+  `re.search` in a separate interpreter with a two-second timeout. The
+  timeout only covers the preview. Omit samples in frozen applications
+  without a Python interpreter.
+- **Apply** commits the draft in one undoable edit and emits
+  `filterChanged()` and `suggestionApplied(str)` once. **Esc** discards the
+  draft. Editing the pattern, changing the request or dismissing the
+  panel discards late AI replies. An API request already sent can still
+  complete.
+- Assistance is off by default and available in regex mode. The lightbulb
+  moves to **More options** on narrow fields. Pass `None` to `setAssistant()`
+  to remove it. To integrate a custom backend, supply a callable accepting a
+  `RegexRequest` on a worker thread. Return a pattern string or
+  `RegexSuggestion(pattern, explanation)`. **Explain** requires an
+  explanation and keeps the current draft.
+
+### Formatted inputs
+
+Open **Formatted inputs** in the [gallery](docs/themes/formatted-inputs.png)
+to try the seven `FormattedLineEdit` controls. Type or paste a shortcut and
+press Enter or Tab. Each field keeps the original text while you edit and
+formats it before `editingFinished` fires.
+
+| Widget | Input | Formatted text | Python value from `value()` |
+| --- | --- | --- | --- |
+| `ExpressionLineEdit` | `100/3` | `33.333` | `33.333` |
+| `QuantityLineEdit(target_unit="Hz")` | `2kHz` | `2000 Hz` | `2000.0` |
+| `RangeListLineEdit` | `1,3,7-9` | `[1, 3, 7, 8, 9]` | `[1, 3, 7, 8, 9]` |
+| `VectorLineEdit(dimensions=3)` | `(1;2;3)` | `(1, 2, 3)` | `(1.0, 2.0, 3.0)` |
+| `DateLineEdit` | `2/6/26` | `02/06/2026` | `datetime.date(2026, 6, 2)` |
+| `TimeLineEdit` | `930` | `09:30:00` | `datetime.time(9, 30)` |
+| `DurationLineEdit` | `1h30` | `01:30:00` | `5400.0` seconds |
+
+```python
+from pyqt_widget_kit import DurationLineEdit, QuantityLineEdit, value_adapter
+
+interval = QuantityLineEdit(target_unit="ms")
+interval.setText("1.5s")
+assert interval.value() == 1500
+assert value_adapter(interval).read() == "1500 ms"
+
+duration = DurationLineEdit("2h15m30s")
+assert duration.value() == 8130
+```
+
+`text()` and `value_adapter()` read the current string, including a draft.
+`setText()` and constructor text format immediately. A blank field is valid.
+If an entry is invalid, the field preserves it for correction and marks it on
+Enter or focus loss. `value()` returns `None` for blank or invalid input.
+Check `isValid()` to distinguish them.
+
+- **Expressions** support parentheses, `+`, `-`, `*`, `/`, `%`, `^` or `**`,
+  `sqrt`, `abs`, `pi` and `e`. Both `2,5` and `2.5` work. The calculator
+  rounds to three decimal places by default. Change this with
+  `ExpressionLineEdit(decimals=6)`. Expressions are limited to 256 characters.
+- **Quantities** accept a bare number in the target unit (default `ms`) or
+  convert a compatible measurement. Use `setTargetUnit("s")` to convert a
+  time field. Units are case-sensitive. Supported groups are time
+  (`ns`, `µs`, `ms`, `s`, `min`, `h`), frequency (`mHz` through `GHz`),
+  length (`nm`, `µm`, `mm`, `cm`, `m`, `km`), mass (`µg`, `mg`, `g`, `kg`),
+  voltage (`µV`, `mV`, `V`, `kV`) and current (`µA`, `mA`, `A`, `kA`).
+  You can type `u` for `µ`.
+- **Integer ranges** include both ends in `1-5`. Python slices exclude the
+  stop, so `0:10:2` gives `[0, 2, 4, 6, 8]`. Order and duplicates are
+  preserved. Selections above 64 items keep their shorthand on screen.
+  The maximum is 10,000 integers.
+- **Vectors** accept commas, spaces or semicolons with optional parentheses
+  or brackets. Use semicolons for decimal commas, as in `1,5; 2,5`.
+  Omit `dimensions` to allow a variable number of coordinates.
+- **Times** accept a 24-hour clock, including `9`, `9:5`, `930` and `143025`.
+  **Durations** can exceed 24 hours. Enter seconds, `HH:MM[:SS]`, or units
+  such as `90s`, `1.5h`, `2h15m30s` and `250ms`. Precision is one millisecond.
+
+To define a new format, subclass `FormattedLineEdit` and override
+`parseText(text)`. It receives trimmed, nonempty input and returns a pair
+of display text and Python value. Accept the formatted text on subsequent
+edits and raise `ValueError` on invalid input.
+
 ### Quick date entry
 
 `DateLineEdit` is a plain `QLineEdit` with no calendar popup. Type or paste a
@@ -551,6 +681,47 @@ view coordinates, which are base-10 exponents on log X.
 
 ## Icons
 
+Import `icons` to use the bundled SVGs anywhere Qt accepts a `QIcon`.
+Type `icons.` in your editor to browse the available names. Each call
+returns a separate icon backed by cached artwork. The kit loads the SVG
+when Qt first draws it.
+
+```python
+from PyQt6 import QtCore, QtGui, QtWidgets
+from pyqt_widget_kit import icons
+
+app = QtWidgets.QApplication([])
+window = QtWidgets.QMainWindow()
+window.setWindowIcon(icons.analytics())
+button = QtWidgets.QPushButton("Open folder")
+button.setIcon(icons.folder())
+button.setIconSize(QtCore.QSize(24, 24))
+window.setCentralWidget(button)
+toolbar = window.addToolBar("Tools")
+toolbar.addAction(QtGui.QAction(icons.edit(), "Edit", window))
+toolbar.addAction(icons.trash(color="#E74C3C"), "Delete")
+toolbar.addAction(icons.settings(size=24), "Settings")
+window.show()
+app.exec()
+```
+
+- `icons.names()` lists the available Python names. Use `icons.get("folder_open")`
+  for dynamic lookups, or call `icons.folder_open()` directly.
+- Interface icons and monochrome file icons follow the application palette.
+  Compare `icons.file_csv()` with `icons.file_csv_mono()`. Colored file icons
+  retain their format colors and brighten on dark backgrounds.
+- Set `color=` to a Qt color string or `QColor` to override the normal tint.
+  The optional `size=` limits the icon's edge in logical pixels. Qt widgets
+  still control the space they allocate with `setIconSize()`.
+
+Open **Icons** in the [gallery](#quick-use) to search all 157 icons,
+filter by category and preview sizes and colors. Select **Copy code** to
+copy the import and the call for the selected icon.
+
+![The icon gallery with search, preview controls and a Python example](docs/themes/icons.png)
+
+### Custom and path-based icons
+
 Use a package-relative SVG path for a button that follows the Qt palette.
 For example, `IconButton("svg/folder.svg", "Browse")` uses the bundled folder
 icon. Missing interface icons display `svg/dummy.svg`. See [icons.md](icons.md)
@@ -693,13 +864,14 @@ Changing colors alone leaves the geometry intact.
 
 | Density | Row | Icon / inline icon | Layout gap | Outer margin | Section gap |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `dense` | 22 | 16 / 12 | 6 | 10 | 14 |
+| `dense` | 22 | 16 / 12 | 4 | 8 | 8 |
 | `compact` | 26 | 16 / 14 | 8 | 12 | 16 |
 | `comfortable` (default) | 32 | 18 / 16 | 10 | 16 | 20 |
 | `native` | Qt | Qt | Qt | Qt | Qt |
 
-The layout gap applies to the kit's layout classes. Composite controls
-use a smaller internal gap. Native mode retains the host style's geometry
+The layout gap applies to the kit's layout classes. In **Dense** mode,
+the gallery uses the same 4 px gap between controls and 8 px between
+sections. Native mode retains the host style's geometry
 for standard widgets, a 22 px kit icon button and a 16 px switch track.
 Compare the [light](docs/themes/comparison-light.png),
 [dark](docs/themes/comparison-dark.png) and

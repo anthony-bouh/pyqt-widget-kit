@@ -62,7 +62,7 @@ InputFrame QLineEdit QLabel {
     background: transparent;
 }
 
-InputFrame[invalid="true"] QLineEdit {
+InputFrame[invalid="true"] > QLineEdit {
     border-color: $error;
 }
 
@@ -101,7 +101,7 @@ InputFrame IconButton:disabled, _ListRow IconButton:disabled {
     border-color: transparent;
 }
 
-MultiSelectComboBox QFrame#choicePopup {
+MultiSelectComboBox QFrame#choicePopup, QFrame#regexAssistant {
     background: palette(base);
     border: $border solid palette(mid);
     border-radius: $radius;

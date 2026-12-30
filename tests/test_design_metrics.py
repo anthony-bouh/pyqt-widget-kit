@@ -54,6 +54,8 @@ def test_mixed_form_tracks_density_and_restores_defaults(app, style):
         kit.PillButton("Active"), switch, kit.StarRatingWidget(),
         QtWidgets.QLineEdit(), QtWidgets.QComboBox(), QtWidgets.QSpinBox(), QtWidgets.QDoubleSpinBox(),
         QtWidgets.QDateEdit(), kit.DateLineEdit(), kit.SearchableComboBox(), kit.FileLineEdit(), kit.DirectoryLineEdit(),
+        kit.DurationLineEdit(), kit.ExpressionLineEdit(), kit.QuantityLineEdit(),
+        kit.RangeListLineEdit(), kit.TimeLineEdit(), kit.VectorLineEdit(),
         kit.StringFilterLineEdit(), query, kit.MultiSelectComboBox(), kit.FloatSlider(),
     ]
     for control in [*controls, explicit]:

@@ -10,7 +10,7 @@ from PyQt6.QtCore import QEvent, QStringListModel, Qt, QTimer, pyqtSignal
 from ._input_frame import InputFrame
 from ._validation import file_error, normalize_extensions
 from ..controls.buttons import BrowseButton, ClearButton
-from ..resources import _source_icon, resource_path
+from ..resources import _file_pixmap, _source_icon, resource_path
 from ..design.metrics import INLINE_SPACING
 from ..design.density import _icon_size
 
@@ -34,13 +34,9 @@ class _FileIcon(QtWidgets.QLabel):
 
     def _render(self) -> None:
         mode = QtGui.QIcon.Mode.Normal if self.isEnabled() else QtGui.QIcon.Mode.Disabled
-        pixmap = self._source.pixmap(self.size(), self.devicePixelRatioF(), mode)
-        if not pixmap.isNull() and self.parentWidget().palette().base().color().lightness() < 128:
-            # Lift the SVG ink while preserving the transparent lettering.
-            with QtGui.QPainter(pixmap) as painter:
-                painter.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_SourceAtop)
-                painter.fillRect(pixmap.rect(), QtGui.QColor(255, 255, 255, 96))
-        self.setPixmap(pixmap)
+        dark = self.parentWidget().palette().base().color().lightness() < 128
+        self.setPixmap(_file_pixmap(self._source, self.size(), self.devicePixelRatioF(), mode,
+                                   QtGui.QIcon.State.Off, dark=dark))
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

@@ -34,7 +34,7 @@ def resource_path(path: str | Path) -> str:
     return str(raw_path)
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=256)
 def _bundled_icon(path: str) -> QIcon:
     return QIcon(path)
 
@@ -45,6 +45,18 @@ def _source_icon(name: str) -> QIcon:
     if Path(path).is_relative_to(Path(__file__).parent / "svg"):
         return QIcon(_bundled_icon(path))
     return QIcon(path)
+
+
+def _file_pixmap(
+    source: QIcon, size: QSize, scale: float, mode: QIcon.Mode, state: QIcon.State, *, dark: bool,
+) -> QtGui.QPixmap:
+    """Lift colored file icons on dark surfaces, keeping the lettering transparent."""
+    pixmap = source.pixmap(size, scale, mode, state)
+    if dark and not pixmap.isNull():
+        with QtGui.QPainter(pixmap) as painter:
+            painter.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_SourceAtop)
+            painter.fillRect(pixmap.rect(), QtGui.QColor(255, 255, 255, 96))
+    return pixmap
 
 
 def _tinted_pixmap(

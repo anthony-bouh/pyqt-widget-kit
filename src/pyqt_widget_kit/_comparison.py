@@ -3,6 +3,7 @@
 from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
 
+from ._gallery_layouts import GallerySpacing
 from .controls.combo_boxes import HistoryComboBox, SearchableComboBox
 from .composite.file_inputs import DirectoryLineEdit, FileLineEdit
 from .composite.line_edits import RegexLineEdit, StringFilterLineEdit
@@ -22,9 +23,7 @@ class ComparisonTabs(QtWidgets.QTabWidget):
     def _pairs(self, search: SearchableComboBox) -> QtWidgets.QWidget:
         page = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(page)
-        grid.setContentsMargins(16, 14, 16, 16)
-        grid.setHorizontalSpacing(14)
-        grid.setVerticalSpacing(9)
+        GallerySpacing(grid, (14, 9), (16, 14, 16, 16))
         for column, title in enumerate(("Kit class", "Qt Widgets", "PyQt Widget Kit")):
             heading = QtWidgets.QLabel(title)
             heading.setObjectName("section")
@@ -85,6 +84,8 @@ class ComparisonTabs(QtWidgets.QTabWidget):
         standard.addItems(items)
         standard.setCurrentRow(0)
         editable = EditableStringListWidget()
+        # Let the final row absorb spare height instead of stretching the column headings.
+        editable.setMaximumHeight(standard.maximumHeight())
         for text in items:
             editable.addRow(text)
         for view in (standard, editable):
@@ -97,11 +98,10 @@ class ComparisonTabs(QtWidgets.QTabWidget):
     def _controls(self) -> QtWidgets.QWidget:
         page = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(page)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(14)
+        GallerySpacing(layout, 14, (16, 16, 16, 16), sections=True)
         group = QtWidgets.QGroupBox("Acquisition settings")
         options = QtWidgets.QGridLayout(group)
-        options.setSpacing(12)
+        GallerySpacing(options, 12)
         automatic = QtWidgets.QRadioButton("Automatic")
         automatic.setChecked(True)
         record = QtWidgets.QCheckBox("Record samples")

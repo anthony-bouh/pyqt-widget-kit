@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from .file_inputs import DirectoryLineEdit, FileLineEdit
 from .line_edits import Condition, RegexLineEdit, StringFilterLineEdit
+from .regex_assistant import OpenAIRegexAssistant, RegexProvider, RegexRequest, RegexSuggestion
 from .multi_select import MultiSelectComboBox
 from .pill_selector import PillSelector
 from .sliders import FloatSlider, RangeSlider
@@ -40,6 +41,7 @@ def __dir__() -> list[str]:
 __all__ = [
     "BaseFigureWidget", "Condition", "DirectoryLineEdit", "DynamicRowListWidget",
     "EditableStringListWidget", "FigureSettings", "FigureSettingsPanel", "FileLineEdit", "FloatSlider",
-    "LineEditListWidget", "MultiSelectComboBox", "PillSelector", "RangeSlider",
-    "RegexLineEdit", "ScatterFigureWidget", "ScatterPointPayload", "StringFilterLineEdit",
+    "LineEditListWidget", "MultiSelectComboBox", "OpenAIRegexAssistant", "PillSelector", "RangeSlider",
+    "RegexLineEdit", "RegexProvider", "RegexRequest", "RegexSuggestion",
+    "ScatterFigureWidget", "ScatterPointPayload", "StringFilterLineEdit",
 ]

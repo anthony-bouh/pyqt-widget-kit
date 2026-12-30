@@ -30,9 +30,9 @@ class DesignMetrics:
     switch_height: int | None = NATIVE_SWITCH_HEIGHT
     border_width: int = 1
     border_radius: int = 4
-    spacing: int = 6
-    margin: int = 10
-    section_spacing: int = 14
+    spacing: int = 4
+    margin: int = 8
+    section_spacing: int = 8
     padding: int = 5
     inner_spacing: int = 4
 

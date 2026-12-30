@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import re
-from typing import Any, List
+from collections.abc import Iterable
+from itertools import islice
+from typing import TYPE_CHECKING, Any, List
 
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSignalBlocker, Qt, pyqtSignal, pyqtSlot
 
 from . import _validation
 from ._input_frame import InputFrame
 from ._validation import Condition, _REGEX_ERRORS
+from .regex_assistant import RegexProvider
 from ..controls.buttons import ClearButton, IconButton
+
+if TYPE_CHECKING:
+    from ._regex_popup import RegexAssistantPopup
 
 
 class RegexLineEdit(InputFrame):
@@ -22,6 +28,7 @@ class RegexLineEdit(InputFrame):
     - Multi-regex toggle to allow `;`-separated patterns.
     - Live validation with border feedback and `validityChanged` signal.
     - Optional inline Clear action. It moves to More options in narrow fields.
+    - Optional beta assistant for editing a draft with live sample matches.
     - Connect filterChanged() to refresh results once after each validated edit.
     - Helper APIs: `setTextWithoutValidation`, `setExample`, `compiledRegex`, `isValid`.
 
@@ -41,6 +48,8 @@ class RegexLineEdit(InputFrame):
     regexEnabledChanged = pyqtSignal(bool)
     caseSensitivityChanged = pyqtSignal(bool)
     multiRegexEnabledChanged = pyqtSignal(bool)
+    suggestionApplied = pyqtSignal(str)
+    assistanceFailed = pyqtSignal(str)
 
     def __init__(
         self,
@@ -48,6 +57,7 @@ class RegexLineEdit(InputFrame):
         multi_regex_enabled: bool = False,
         *,
         clear_button: bool = False,
+        assistant: RegexProvider | None = None,
     ) -> None:
 
         super().__init__(parent)
@@ -78,8 +88,13 @@ class RegexLineEdit(InputFrame):
         self._button_regex.toggled.connect(self._toggle_regex_mode)
         self._add_action(self._button_regex)
         self._clear_button: ClearButton | None = None
+        self._assistant: RegexProvider | None = None
+        self._assistant_button: IconButton | None = None
+        self._assistant_popup: RegexAssistantPopup | None = None
+        self._samples: tuple[str, ...] = ()
         self._configure_actions(multi_regex_enabled)
         self.setClearButtonEnabled(clear_button)
+        self.setAssistant(assistant)
 
         self._update_status('Enter a Python regular expression (optional).', True)
 
@@ -115,6 +130,8 @@ class RegexLineEdit(InputFrame):
 
     def _toggle_regex_mode(self, enabled: bool) -> None:
         self._regex_enabled = enabled
+        if self._assistant_button:
+            self._assistant_button.setEnabled(enabled)
         if enabled:
             self._button_regex.setToolTip('Regex search enabled.')
             self._validate_regex(self.text())
@@ -143,9 +160,17 @@ class RegexLineEdit(InputFrame):
         self.filterChanged.emit()
 
     def eventFilter(self, obj, event) -> bool:
-        if obj is self._line_edit and event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
-            self._line_edit.clear()
-            return True
+        if obj is self._line_edit and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                if self._assistant_popup and self._assistant_popup.isVisible():
+                    self._assistant_popup.hide()
+                else:
+                    self._line_edit.clear()
+                return True
+            if (event.key() == Qt.Key.Key_Space and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+                    and self._assistant_button and self._assistant_button.isEnabled()):
+                self.showAssistant()
+                return True
         return super().eventFilter(obj, event)
 
     def setPlaceholderText(self, text: str) -> None:
@@ -156,6 +181,8 @@ class RegexLineEdit(InputFrame):
 
     def setTextWithoutValidation(self, text: str) -> None:
         """Set text without emitting validation or change signals."""
+        if self._assistant_popup:
+            self._assistant_popup.hide()
         with QSignalBlocker(self), QSignalBlocker(self._line_edit):
             self._line_edit.setText(text)
             self._sync_clear_button()
@@ -212,7 +239,57 @@ class RegexLineEdit(InputFrame):
             self._button_multi_regex.hide()
         if self._clear_button and self.text():
             actions[self._clear_button] = "Clear search"
+        if self._assistant_button:
+            actions[self._assistant_button] = "Regex assistant"
         self._set_secondary_actions(actions)
+
+    def setAssistant(self, assistant: RegexProvider | None) -> None:
+        """Enable the beta assistant, replace its provider or remove it with None."""
+        if assistant is not None and not callable(assistant):
+            raise TypeError("assistant must be callable or None")
+        if assistant is self._assistant:
+            return
+        if self._assistant_popup:
+            self._assistant_popup.hide()
+            self._assistant_popup.deleteLater()
+            self._assistant_popup = None
+        self._assistant = assistant
+        if assistant is None:
+            self._assistant_button.deleteLater()
+            self._assistant_button = None
+        elif self._assistant_button is None:
+            self._assistant_button = IconButton("svg/lightbulb-on.svg", "Regex assistant (Ctrl+Space)")
+            self._assistant_button.setEnabled(self._regex_enabled)
+            self._assistant_button.clicked.connect(self.showAssistant)
+            self._add_action(self._assistant_button)
+        self._configure_actions(self._button_multi_regex in self._secondary)
+
+    def assistantButton(self) -> IconButton | None:
+        """Return the optional assistant action, also available in More options."""
+        return self._assistant_button
+
+    def setSamples(self, samples: Iterable[str]) -> None:
+        """Preview against the first 100 local examples without sending them to the provider."""
+        if isinstance(samples, str):
+            raise TypeError("Pass an iterable of sample strings")
+        values = tuple(islice(samples, 100))
+        if not all(isinstance(s, str) for s in values):
+            raise TypeError("Each sample must be a string")
+        if self._assistant_popup:
+            self._assistant_popup.hide()
+        self._samples = values
+
+    @pyqtSlot()
+    def showAssistant(self, instruction: str = "") -> None:
+        """Edit a draft in regex mode. Only an explicit AI request contacts the provider."""
+        if self._assistant is None or not self._regex_enabled or not self.isEnabled():
+            return
+        if self._assistant_popup is None:
+            from ._regex_popup import RegexAssistantPopup
+
+            self._assistant_popup = RegexAssistantPopup(self, self._assistant)
+            self.filterChanged.connect(self._assistant_popup.hide)
+        self._assistant_popup.openPanel(instruction, self._samples)
 
     def setMultiRegexEnabled(self, enabled: bool) -> None:
         self._configure_actions(enabled)

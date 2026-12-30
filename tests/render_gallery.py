@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_FONT_DPI"] = "96"
@@ -14,7 +15,8 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtTest import QTest
 
 from pyqt_widget_kit import (
-    FileLineEdit, LineEditListWidget, MultiSelectComboBox, OnOffButton, PillSelector, RegexLineEdit, apply_theme,
+    FileLineEdit, LineEditListWidget, MultiSelectComboBox, OnOffButton, OpenAIRegexAssistant,
+    PillSelector, RegexLineEdit, RegexSuggestion, apply_theme,
 )
 from pyqt_widget_kit.gallery import WidgetGallery, _SWITCH_HEIGHTS
 
@@ -96,6 +98,31 @@ def input_checks(app: QtWidgets.QApplication, path: Path, density: str, check: b
     panel.close()
 
 
+def regex_assistant(gallery: WidgetGallery, path: Path, check: bool) -> None:
+    gallery.theme.setCurrentText("Light")
+    gallery.density.setCurrentText("Comfortable")
+    gallery.navigation.button(1).click()
+    for _ in range(5):
+        QtWidgets.QApplication.processEvents()
+    fields = gallery.pages.currentWidget().findChildren(RegexLineEdit)
+    field = next(w for w in fields if w.assistantButton())
+    field.showAssistant("Match sensor_temp_ followed by exactly three digits")
+    popup = field._assistant_popup
+    # Reference captures must never use a real API key or incur charges.
+    example = RegexSuggestion(r"^sensor_temp_\d{3}$", "Matches temperature sensors with a three-digit ID.")
+    with patch.object(OpenAIRegexAssistant, "__call__", return_value=example):
+        popup.preview.click()
+        for _ in range(250):
+            if popup.preview.isEnabled():
+                break
+            QTest.qWait(20)
+    assert popup.count.text() == "12 of 100 match", popup.message.text()
+    popup.apply.setFocus()
+    QtWidgets.QApplication.processEvents()
+    capture(popup, path, check)
+    popup.cancel.click()
+
+
 def settings_list(gallery: WidgetGallery, path: Path, check: bool) -> None:
     gallery.theme.setCurrentText("Dark")
     gallery.density.setCurrentText("Dense")
@@ -128,7 +155,9 @@ def main() -> None:
         ("views-dark", "Dark", "Comfortable", 4, 2),
         ("action-buttons", "Light", "Comfortable", 2, None),
         ("star-ratings", "Light", "Comfortable", 0, None),
-        ("design-dense", "Dark", "Dense", 7, None),
+        ("formatted-inputs", "Light", "Comfortable", 5, None),
+        ("design-dense", "Dark", "Dense", 8, None),
+        ("icons", "Light", "Comfortable", 9, None),
     ):
         gallery.theme.setCurrentText(theme)
         gallery.density.setCurrentText(density)
@@ -146,6 +175,7 @@ def main() -> None:
         page = gallery.pages.currentWidget()
         assert not page.verticalScrollBar().maximum() and not page.horizontalScrollBar().maximum(), name
         capture(gallery, output / f"{name}.png", args.check)
+    regex_assistant(gallery, output / "regex-assistant.png", args.check)
     settings_list(gallery, output / "settings-list.png", args.check)
     gallery.close()
     gallery.deleteLater()

@@ -1,6 +1,12 @@
 # Widget icons
 
-All built-in widgets have SVG artwork. No icons are missing.
+Use `from pyqt_widget_kit import icons` to get any bundled SVG as a Qt
+icon. For example, `icons.folder_open()` uses `folder-open.svg`.
+`icons.file_pdf()` uses the color PDF icon and `icons.file_pdf_mono()`
+uses the one that follows the application palette.
+
+Open **Icons** in the [gallery](README.md#icons) to search the catalog,
+preview a size or tint, and copy a Python snippet.
 
 ## Action buttons
 
@@ -43,6 +49,8 @@ The menu uses `dots.svg`, auto range uses `fit-page.svg`, and PNG export uses
 ## Adding icons
 
 Place monochrome SVGs with a transparent background and square `viewBox` in
-[src/pyqt_widget_kit/svg](src/pyqt_widget_kit/svg/). Check them at 14 px for
+[src/pyqt_widget_kit/svg](src/pyqt_widget_kit/svg/). Register the corresponding
+Python name in [icons.py](src/pyqt_widget_kit/icons.py) for autocomplete
+and gallery discovery. Check new icons at 14 px for
 buttons and 10 px for row handles. Missing interface files fall back to
 [dummy.svg](src/pyqt_widget_kit/svg/dummy.svg).

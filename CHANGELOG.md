@@ -7,6 +7,33 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-30
+
+### Added
+
+- Import `icons` from `pyqt_widget_kit` to use all 157 bundled SVGs as
+  palette-aware Qt icons. Search the **Icons** gallery page, adjust
+  the preview size and color, and copy the Python code.
+- `RegexLineEdit` has an opt-in ChatGPT Instant assistant (beta). Use
+  `OpenAIRegexAssistant` to generate, edit and explain patterns. Edit the
+  draft by hand or ask AI to revise it. Sample matches update locally as
+  you type. Only explicit AI requests use the OpenAI API and require a key.
+  Try 100 examples under **Files & filters**.
+- `ExpressionLineEdit`, `DurationLineEdit`, `QuantityLineEdit`, `RangeListLineEdit`,
+  `TimeLineEdit` and `VectorLineEdit` support shorthand keyboard entry.
+  Try the examples under **Formatted inputs** in the gallery.
+- `FormattedLineEdit` provides shared validation and formatting for these
+  editors and `DateLineEdit`. Use `value()` for the parsed Python value
+  or keep using `text()` and `value_adapter()` for strings.
+
+### Changed
+
+- The bundled `svg/comment-medical.svg` is now `svg/comment-plus.svg`.
+  Use `icons.comment_plus()` for the same artwork.
+- Dense layouts now use 4 px between controls and 8 px for margins and
+  section gaps. Gallery forms follow these settings. Single-line controls
+  keep their 22 px minimum height.
+
 ## [5.2.0] - 2026-12-29
 
 ### Added
@@ -291,7 +318,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.2.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.3.0...HEAD
+[5.3.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.3.0
 [5.2.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.2.0
 [5.1.1]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.1
 [5.1.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.1.0

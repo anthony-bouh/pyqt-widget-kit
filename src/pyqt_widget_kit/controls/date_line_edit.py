@@ -1,78 +1,105 @@
-"""A text-only date field with shorthand keyboard entry."""
+"""Text-only date, clock time and elapsed time fields."""
+
+from __future__ import annotations
 
 import re
+from datetime import date, time
+from decimal import Decimal
 
-from PyQt6 import QtGui
-from PyQt6.QtCore import QDate
-
-from .inputs import LineEdit
-
-
-def _formatted_date(text: str) -> str | None:
-    """Return a display string, an empty string for a blank field, or None on error."""
-    raw = text.strip()
-    if not raw:
-        return ""
-
-    if match := re.fullmatch(r"(\d{1,2})\s*([./])\s*(\d{1,2})(?:\s*\2\s*(\d{2}|\d{4}))?", raw):
-        day, _, month, year = match.groups()
-    elif match := re.fullmatch(r"(?:(\d{2}|\d{4})\s*-\s*)?(\d{1,2})\s*-\s*(\d{1,2})", raw):
-        year, month, day = match.groups()
-    elif raw.isdecimal() and len(raw) in (4, 6, 8):
-        day, month, year = raw[:2], raw[2:4], raw[4:]
-    else:
-        return None
-
-    if not year:
-        year = str(QDate.currentDate().year())
-    elif len(year) == 2:
-        year = "20" + year
-    date = QDate(int(year), int(month), int(day))
-    return date.toString("dd/MM/yyyy") if date.isValid() else None
+from .formatted_line_edit import FormattedLineEdit
 
 
-class _DateValidator(QtGui.QValidator):
-    def validate(self, text: str, pos: int) -> tuple[QtGui.QValidator.State, str, int]:
-        # Leave shorthand editable. Qt calls fixup on Return or focus loss
-        # before emitting returnPressed and editingFinished.
-        state = self.State.Acceptable if text == _formatted_date(text) else self.State.Intermediate
-        return state, text, pos
+class DateLineEdit(FormattedLineEdit[date]):
+    """Expand day/month[/year] or [year-]month-day to DD/MM/YYYY.
 
-    def fixup(self, text: str) -> str:
-        formatted = _formatted_date(text)
-        if formatted is None:
-            self.parent().setInvalid(True)
-            return text
-        return formatted
-
-
-class DateLineEdit(LineEdit):
-    """Edit a date as text and expand shorthand to DD/MM/YYYY on commit.
-
-    Slashes and dots use day/month[/year]. Hyphens use [year-]month-day.
     Missing years use the current year. Two-digit years mean 2000 to 2099.
-    Blank input is allowed. Invalid dates stay in the field for correction.
+    Dot separators and compact DDMM, DDMMYY and DDMMYYYY are also accepted.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        if not self.placeholderText():
-            self.setPlaceholderText(self.tr("DD/MM/YYYY"))
-        self.setValidator(_DateValidator(self))
-        self.textChanged.connect(self._clear_error)
-        if self.text():
-            self.setText(self.text())
+    _placeholder = "DD/MM/YYYY"
 
-    def setText(self, text: str) -> None:
-        """Format programmatic input immediately, preserving invalid strings."""
-        formatted = _formatted_date(text)
-        self.setInvalid(formatted is None)
-        super().setText(text if formatted is None else formatted)
+    def parseText(self, text: str) -> tuple[str, date]:
+        if match := re.fullmatch(r"(\d{1,2})\s*([./])\s*(\d{1,2})(?:\s*\2\s*(\d{2}|\d{4}))?", text):
+            day, _, month, year = match.groups()
+        elif match := re.fullmatch(r"(?:(\d{2}|\d{4})\s*-\s*)?(\d{1,2})\s*-\s*(\d{1,2})", text):
+            year, month, day = match.groups()
+        elif text.isdecimal() and len(text) in (4, 6, 8):
+            day, month, year = text[:2], text[2:4], text[4:]
+        else:
+            raise ValueError("Expected a date")
 
-    def isValid(self) -> bool:
-        """Return whether the current text is blank or describes a real date."""
-        return _formatted_date(self.text()) is not None
+        if not year:
+            year = str(date.today().year)
+        elif len(year) == 2:
+            year = "20" + year
+        value = date(int(year), int(month), int(day))
+        return f"{value.day:02}/{value.month:02}/{value.year:04}", value
 
-    def _clear_error(self) -> None:
-        if self.isInvalid() and self.isValid():
-            self.setInvalid(False)
+
+class TimeLineEdit(FormattedLineEdit[time]):
+    """Expand a 24-hour clock time such as 9, 930, 9:5 or 143025 to HH:MM:SS."""
+
+    _placeholder = "HH:MM:SS"
+
+    def parseText(self, text: str) -> tuple[str, time]:
+        if text.isdecimal() and len(text) <= 6:
+            # Compact input always has two digits per component after the hour.
+            digits = text.zfill(len(text) + len(text) % 2).ljust(6, "0")
+            hour, minute, second = digits[:2], digits[2:4], digits[4:]
+        elif match := re.fullmatch(r"(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?", text):
+            hour, minute, second = match.groups("0")
+        else:
+            raise ValueError("Expected a clock time")
+        value = time(int(hour), int(minute), int(second))
+        return value.isoformat(), value
+
+
+_DURATION_PART = re.compile(r"(\d{1,12}(?:\.\d{1,9})?)\s*(ms|min|h|m|s)?\s*")
+_MILLISECONDS = {"h": 3_600_000, "min": 60_000, "m": 60_000, "s": 1000, "ms": 1}
+
+
+def _duration_ms(text: str) -> Decimal:
+    """Parse elapsed time, keeping fractional seconds exact until display."""
+    text = text.lower().replace(",", ".")
+    if match := re.fullmatch(r"(\d{1,12}):([0-5]?\d)(?::([0-5]?\d(?:\.\d{1,3})?))?", text):
+        hours, minutes, seconds = match.groups("0")
+        return (int(hours) * 3600 + int(minutes) * 60 + Decimal(seconds)) * 1000
+
+    total = Decimal(0)
+    position = 0
+    previous = None
+    while position < len(text):
+        part = _DURATION_PART.match(text, position)
+        if not part:
+            raise ValueError("Expected a duration")
+        number, unit = part.groups()
+        if not unit:
+            # Bare numbers are seconds. After an hour or minute suffix,
+            # the last number names the next smaller unit, as in 1h30.
+            unit = {None: "s", "h": "m", "m": "s", "min": "s"}.get(previous)
+            if not unit or part.end() != len(text):
+                raise ValueError("Missing duration unit")
+        if previous and _MILLISECONDS[unit] >= _MILLISECONDS[previous]:
+            raise ValueError("Duration units must be in descending order")
+        total += Decimal(number) * _MILLISECONDS[unit]
+        previous = unit
+        position = part.end()
+    return total
+
+
+class DurationLineEdit(FormattedLineEdit[float]):
+    """Format an elapsed duration as HH:MM:SS[.fff] and return seconds."""
+
+    _placeholder = "1h30 or 90s"
+
+    def parseText(self, text: str) -> tuple[str, float]:
+        total = _duration_ms(text)
+        if total != int(total) or total >= 10**12 * 3_600_000:
+            raise ValueError("Expected a duration with millisecond precision")
+        seconds, millis = divmod(int(total), 1000)
+        minutes, seconds = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        display = f"{hours:02}:{minutes:02}:{seconds:02}"
+        if millis:
+            display += f".{millis:03}"
+        return display, float(total / 1000)

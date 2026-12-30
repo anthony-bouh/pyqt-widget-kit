@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -12,17 +13,41 @@ from PyQt6.QtCore import Qt
 from . import (
     ACCENTS, DENSITIES, THEMES, CheckBox, ComboBox, DoubleSpinBox, GridLayout, LineEdit, SpinBox, design_metrics,
     AddButton, AutoWidthComboBox, BaseFigureWidget, BrowseButton, Button, ClearButton, ConfirmButton,
-    DateLineEdit, DeleteButton, DirectoryLineEdit, DuplicateButton, DynamicRowListWidget,
-    EditableStringListWidget, FigureSettingsPanel, FileLineEdit, FloatSlider,
+    DateLineEdit, DeleteButton, DirectoryLineEdit, DuplicateButton, DurationLineEdit, DynamicRowListWidget,
+    EditableStringListWidget, ExpressionLineEdit, FigureSettingsPanel, FileLineEdit, FloatSlider, FormattedLineEdit,
     HBoxLayout, HistoryComboBox, HorizontalSlider, IconButton, IconMenuButton, Label, LineEditListWidget, MultiSelectComboBox,
-    OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit, RemoveButton, RightLeftButton,
-    ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, UpDownButton, apply_theme,
-    VBoxLayout, equalize_widths, load_stylesheets, restore_theme, value_adapter,
+    OnOffButton, OpenAIRegexAssistant, PillButton, PillSelector, QuantityLineEdit,
+    RangeListLineEdit, RangeSlider, RegexLineEdit, RemoveButton,
+    RightLeftButton, ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, TimeLineEdit,
+    UpDownButton, VBoxLayout, VectorLineEdit, apply_theme, equalize_widths, load_stylesheets, restore_theme, value_adapter,
 )
 from ._comparison import ComparisonTabs
+from ._gallery_layouts import GallerySpacing
+from ._icon_browser import IconBrowser
+from .design.density import _density, _metrics_changed
 
 
 _SWITCH_HEIGHTS = range(16, 33, 2)
+_REGEX_EXAMPLES = {
+    "Temperature sensors": "Match sensor_temp_ followed by exactly three digits",
+    "Pressure sensors": "Match names starting with sensor_pressure_",
+    "Motor speed": "Match motor_speed_ IDs ending in an odd digit",
+}
+# Put near matches alongside the original examples so small edits are easy to see.
+_REGEX_SAMPLES = (
+    "sensor_temp_001", "sensor_temp_024", "sensor_pressure_003", "motor_speed_001",
+    "sensor_temp_01", "sensor_temp_0001", "sensor_temp_012_backup", "SENSOR_TEMP_001",
+    "sensor_temp_12A", "sensor_temp_", "sensor-temp-001", "sensor.temp.001",
+    "zone2_sensor_temp_001", "sensor_pressure_003.csv", "sensor_pressure_low", "Sensor_Pressure_003",
+    "motor_speed_002", "motor_speed_001_rpm", "MOTOR_SPEED_001", "line1/motor_speed_007",
+) + tuple(
+    f"{channel}_{number:03d}"
+    for number in (0, 7, 8, 15, 42, 99, 100, 256, 501, 999)
+    for channel in (
+        "sensor_temp", "sensor_pressure", "motor_speed", "sensor_humidity",
+        "motor_current", "pump_flow", "valve_position", "sensor_voltage",
+    )
+)
 
 _GALLERY_STYLE = """
 QFrame#sidebar, QFrame#card, QFrame#activity { background: palette(base); }
@@ -73,12 +98,11 @@ def _channel_model(parent: QtCore.QObject) -> QtCore.QStringListModel:
     return QtCore.QStringListModel(measurements + channels, parent)
 
 
-def _card(page: QtWidgets.QVBoxLayout, title: str, stretch: int = 0) -> QtWidgets.QVBoxLayout:
+def _card(page: QtWidgets.QVBoxLayout, title: str, stretch: int = 0, *, spacing: int = 13) -> QtWidgets.QVBoxLayout:
     frame = QtWidgets.QFrame()
     frame.setObjectName("card")
     layout = QtWidgets.QVBoxLayout(frame)
-    layout.setContentsMargins(18, 15, 18, 18)
-    layout.setSpacing(13)
+    GallerySpacing(layout, spacing, (18, 15, 18, 18))
     layout.addWidget(_label(title, "cardTitle"))
     page.addWidget(frame, stretch)
     return layout
@@ -190,8 +214,7 @@ class WidgetGallery(QtWidgets.QWidget):
         sidebar.setObjectName("sidebar")
         sidebar.setMinimumWidth(196)
         nav = QtWidgets.QVBoxLayout(sidebar)
-        nav.setContentsMargins(16, 22, 16, 18)
-        nav.setSpacing(5)
+        GallerySpacing(nav, 5, (16, 22, 16, 18))
         brand = QtWidgets.QHBoxLayout()
         logo = _label("Qt", "logo")
         logo.setFixedSize(38, 38)
@@ -209,8 +232,7 @@ class WidgetGallery(QtWidgets.QWidget):
         activity = QtWidgets.QFrame()
         activity.setObjectName("activity")
         activity_layout = QtWidgets.QHBoxLayout(activity)
-        activity_layout.setContentsMargins(24, 14, 24, 14)
-        activity_layout.setSpacing(15)
+        GallerySpacing(activity_layout, 15, (24, 14, 24, 14), sections=True)
         activity_layout.addWidget(_label("LAST CHANGE", "section"))
         self.status = _label("Adjust a control to see its value here.", "result")
         self.status.setWordWrap(True)
@@ -226,11 +248,13 @@ class WidgetGallery(QtWidgets.QWidget):
             ("Menus & buttons", "dots", self._menus),
             ("Editable lists", "text", self._lists),
             ("Qt comparison", "grip-lines-vertical", self._comparison),
+            ("Formatted inputs", "edit", self._formatted_inputs),
             ("Line chart", "analytics", self._line_chart),
             ("Scatter plot", "square-crosshair", self._scatter_plot),
             ("Design guide", "letter-case", self._design_guide),
+            ("Icons", "star", self._icons),
         )):
-            if index in (0, 5):
+            if index == 0 or build == self._line_chart:
                 nav.addSpacing(18)
                 nav.addWidget(_label("CONTROLS" if index == 0 else "CHARTS", "section"))
             elif build == self._design_guide:
@@ -249,11 +273,10 @@ class WidgetGallery(QtWidgets.QWidget):
             area.setWidgetResizable(True)
             body = QtWidgets.QWidget()
             page = QtWidgets.QVBoxLayout(body)
-            page.setContentsMargins(26, 22, 26, 26)
-            page.setSpacing(16)
+            GallerySpacing(page, 12 if build == self._files else 16, (26, 22, 26, 26), sections=True)
             page.addWidget(_label(name, "title"))
             build(page)
-            if index < 4:
+            if build in (self._values, self._files, self._menus, self._lists, self._formatted_inputs):
                 page.addStretch()
             area.setWidget(body)
             self.pages.addWidget(area)
@@ -309,6 +332,11 @@ class WidgetGallery(QtWidgets.QWidget):
         page.addWidget(self.comparison, 1)
         self._watch(self.comparison.file.textChanged, "File")
         self._watch(self.comparison.conditions.textChanged, "Conditions")
+
+    def _icons(self, page) -> None:
+        self.icon_browser = IconBrowser()
+        page.addWidget(self.icon_browser, 1)
+        self._watch(self.icon_browser.codeCopied, "Copied")
 
     def _watch(self, signal, name: str) -> None:
         def update(*values):
@@ -439,8 +467,7 @@ class WidgetGallery(QtWidgets.QWidget):
             _field(layout, name, field)
             self._watch(signal, name)
         layout.addWidget(_SignalPreview(gain, interval, opacity))
-        layout = _card(page, "Dates, selections and ratings")
-        layout.setSpacing(9)
+        layout = _card(page, "Dates, selections and ratings", spacing=9)
         date = DateLineEdit()
         date.setPlaceholderText("Try 2/6/26, 2/6 or 6-2 and press Enter")
         _field(layout, "Date", date)
@@ -474,6 +501,54 @@ class WidgetGallery(QtWidgets.QWidget):
         row.addWidget(clear)
         _field(layout, "Ratings", ratings)
 
+    def _formatted_inputs(self, page) -> None:
+        page.addWidget(Label("Type a value and press Enter or Tab, or click an example to see its result."))
+
+        def try_example(field: FormattedLineEdit, example: str) -> None:
+            field.setText(example)
+            field.setFocus()
+            field.selectAll()
+
+        groups = (
+            ("Numbers and measurements", (
+                ("Expression", ExpressionLineEdit(), "Up to 3 decimal places", "100 / 3", "sqrt(144)"),
+                ("Quantity", QuantityLineEdit(target_unit="ms"), "Milliseconds", "1.5 s", "250 µs"),
+                ("Range list", RangeListLineEdit(), "Integer selections", "1, 3, 7-9", "0:10:2"),
+                ("Vector", VectorLineEdit(dimensions=3), "Three coordinates", "(1; 2; 3)", "1.5, 0, -2"),
+            )),
+            ("Dates and time", (
+                ("Date", DateLineEdit(), "DD/MM/YYYY", "2/6/26", "6-2"),
+                ("Time", TimeLineEdit(), "HH:MM:SS", "930", "143025"),
+                ("Duration", DurationLineEdit(), "Hours, minutes and seconds", "1h30", "90s"),
+            )),
+        )
+        previous = None
+        for title, rows in groups:
+            layout = _card(page, title)
+            grid = QtWidgets.QGridLayout()
+            layout.addLayout(grid)
+            grid.setColumnStretch(1, 1)
+            GallerySpacing(grid, 10)
+            for row, (name, field, hint, first, second) in enumerate(rows):
+                label = Label(name)
+                label.setMinimumWidth(102)
+                label.setBuddy(field)
+                field.setAccessibleName(name)
+                field.setPlaceholderText(hint)
+                field.setToolTip(type(field).__name__)
+                grid.addWidget(label, row, 0)
+                grid.addWidget(field, row, 1)
+                if previous is not None:
+                    QtWidgets.QWidget.setTabOrder(previous, field)
+                previous = field
+                self._watch(field.textChanged, name)
+                for column, example in enumerate((first, second), 2):
+                    button = Button(example, variant="subtle")
+                    button.setMinimumWidth(100)
+                    button.setAccessibleName(f"Try {example} in {name}")
+                    button.clicked.connect(lambda checked, w=field, s=example: try_example(w, s))
+                    grid.addWidget(button, row, column)
+
     def _files(self, page) -> None:
         layout = _card(page, "File and directory paths")
         source = FileLineEdit(text=__file__, extensions=["py", "csv", "h5", "txt"])
@@ -504,6 +579,38 @@ class WidgetGallery(QtWidgets.QWidget):
         pattern.textChanged.connect(lambda: self.status.setText("Valid pattern" if pattern.isValid() else "Invalid pattern"))
         self._watch(filters.textChanged, "Conditions")
         evaluate()
+
+        self._regex_assistant(page)
+
+    def _regex_assistant(self, page) -> None:
+        layout = _card(page, "ChatGPT Instant · Regex assistant (beta)")
+        key = LineEdit()
+        key.setAccessibleName("OpenAI API key")
+        key.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+        key.setClearButtonEnabled(True)
+        key.setPlaceholderText(
+            "Using OPENAI_API_KEY" if os.getenv("OPENAI_API_KEY", "").strip()
+            else "Paste your OpenAI API key for this session"
+        )
+        key.setToolTip("The key stays in memory. Leave blank to use OPENAI_API_KEY.")
+        _field(layout, "API key", key)
+        assisted = RegexLineEdit(clear_button=True, assistant=OpenAIRegexAssistant())
+        assisted.setText("^sensor_")
+        assisted.setSamples(_REGEX_SAMPLES)
+        _field(layout, "Pattern", assisted)
+        shortcuts = QtWidgets.QWidget()
+        examples = HBoxLayout(shortcuts)
+        examples.setContentsMargins(0, 0, 0, 0)
+        for label, instruction in _REGEX_EXAMPLES.items():
+            button = Button(label, variant="subtle")
+            button.clicked.connect(lambda checked, text=instruction: assisted.showAssistant(text))
+            examples.addWidget(button)
+        examples.addStretch()
+        _field(layout, "Try a request", shortcuts)
+
+        # A session key is never written to settings or the gallery activity log.
+        key.textChanged.connect(lambda text: assisted.setAssistant(OpenAIRegexAssistant(api_key=text.strip() or None)))
+        self._watch(assisted.textChanged, "Assisted pattern")
 
     def _menus(self, page) -> None:
         layout = _card(page, "Combo boxes")
@@ -617,9 +724,11 @@ class WidgetGallery(QtWidgets.QWidget):
             LineEdit(), _combo(["Temperature", "Pressure", "Voltage"]), SpinBox()
         ])
         rows.from_list([["Probe A", "Temperature", 12], ["Probe B", "Voltage", 8]])
+        self._example_lists = (strings, rows)
+        _metrics_changed().connect(self._size_example_lists)
+        self._size_example_lists()
         for title, widget in (("Reorderable names", strings), ("Mixed editors", rows)):
             layout = _card(page, title)
-            widget.setFixedHeight(135)
             layout.addWidget(widget)
             actions = QtWidgets.QHBoxLayout()
             add = AddButton(text="Add row")
@@ -630,6 +739,14 @@ class WidgetGallery(QtWidgets.QWidget):
             actions.addWidget(read)
             actions.addStretch()
             layout.addLayout(actions)
+
+    @QtCore.pyqtSlot()
+    def _size_example_lists(self) -> None:
+        for widget in self._example_lists:
+            # The minimum height includes one full row and the list frame.
+            frame = 2 * widget.frameWidth()
+            row = widget.minimumSizeHint().height() - frame
+            widget.setFixedHeight(3 * row + frame if _density() == "dense" else 135)
 
     def _plot(self, page, figure, title):
         layout = _card(page, title, 1)
