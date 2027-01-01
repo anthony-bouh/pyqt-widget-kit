@@ -19,9 +19,9 @@ from pyqt_widget_kit import (
     RegexLineEdit,
     SearchableComboBox,
     StringFilterLineEdit,
-    load_stylesheets,
-    resource_path,
 )
+from pyqt_widget_kit._resources import _resource_path
+from pyqt_widget_kit.theme import _widget_stylesheet
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,7 +53,7 @@ def test_mixed_row_round_trip_and_duplicate(qapp):
     assert button.graphicsEffect().opacity() == 1
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
     assert rows.to_list() == [original[0], *original]
-    rows.set_row_values(1, ["copy", 0, 7])
+    rows.set_row_values(1, ["copy", "A", 7])
     assert rows.to_list()[1] == ["copy", "A", 7, 1.25, True]
     assert rows.to_list()[0] == original[0]
     rows.close()
@@ -131,6 +131,32 @@ def test_filter_changes_expose_current_conditions_and_validity():
     assert field.isInvalid() and not field.matches({"name": "aaa"})
 
 
+def test_string_filter_notifies_once_after_text_and_mode_changes():
+    field = StringFilterLineEdit()
+    texts = QSignalSpy(field.textChanged)
+    states = []
+    field.filterChanged.connect(lambda: states.append((field.text(), field.isValid(), len(field.conditions()))))
+    field.setText("name==[")
+    field.setRegexEnabled(False)
+    field.setFilterEnabled(False)
+    field.setFilterEnabled(False)
+    assert states == [("name==[", False, 0), ("name==[", True, 1), ("name==[", True, 0)]
+    assert list(texts) == [["name==["]]
+
+
+def test_dynamic_rows_share_form_value_semantics():
+    rows = DynamicRowListWidget(lambda: [
+        QtWidgets.QPlainTextEdit(), QtWidgets.QTextEdit(), QtWidgets.QCheckBox(),
+    ])
+    values = [["one", "two", True]]
+    rows.from_list(values)
+    assert rows.to_list() == values
+    choices = DynamicRowListWidget(_row_fields)
+    for index in (0, 1):
+        with pytest.raises(TypeError, match="combo label"):
+            choices.from_list([["label", index, 0, 0.0, False]])
+
+
 def test_regex_checks_combined_pattern_before_notifying_listeners():
     field = RegexLineEdit(multi_regex_enabled=True)
     states = []
@@ -139,7 +165,7 @@ def test_regex_checks_combined_pattern_before_notifying_listeners():
         field.setText(text)
     assert states == [(False, False)] * 3 + [(True, True)]
     assert field.compiledRegex().fullmatch("bar")
-    field.setForcedInvalid(True, "Unavailable")
+    field.setForcedInvalid(True, reason="Unavailable")
     assert field.isInvalid() and field.property("invalid")
     assert field.lineEdit().accessibleDescription() == "Unavailable"
     warning = field.findChild(IconButton, "kitInputError")
@@ -161,7 +187,7 @@ def test_invalid_input_shows_clickable_diamond(factory, invalid, monkeypatch):
     assert warning.isHidden()
     field.setText(invalid)
     assert not warning.isHidden()
-    expected = QtGui.QIcon(resource_path("svg/diamond-exclamation.svg"))
+    expected = QtGui.QIcon(_resource_path("svg/diamond-exclamation.svg"))
     assert not expected.isNull()
     size = warning.iconSize()
     assert warning.icon().pixmap(size).mask().toImage() == expected.pixmap(size).mask().toImage()
@@ -176,7 +202,7 @@ def test_invalid_input_shows_clickable_diamond(factory, invalid, monkeypatch):
 
 def test_diamond_does_not_constrain_large_text(qapp):
     field = RegexLineEdit()
-    field.setStyleSheet(load_stylesheets())
+    field.setStyleSheet(_widget_stylesheet())
     editor = field.lineEdit()
     font = editor.font()
     font.setPointSize(20)
@@ -242,6 +268,6 @@ def test_single_pill_selection_emits_once_and_respects_outer_blocker():
     assert list(changes) == [[["b"]], [["c"]]]
 
     pill = PillButton("one")
-    pill.set_selected(True)
+    pill.setChecked(True)
     pill.click()
-    assert pill.property("selected") is pill.isChecked() is False
+    assert not pill.isChecked()

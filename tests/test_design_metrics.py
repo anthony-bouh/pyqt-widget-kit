@@ -68,10 +68,10 @@ def test_mixed_form_tracks_density_and_restores_defaults(app, style):
         assert kit.design_metrics() is None
         for density, target in [("dense", 22), ("comfortable", 32), ("compact", 26), ("dense", 22)]:
             for theme in ("light", "dark"):
-                kit.apply_theme(app, theme, density=density)
+                kit.apply_theme(app, theme=theme, density=density)
                 settle(app)
                 metrics = kit.design_metrics()
-                assert metrics == kit.design_metrics(density)
+                assert metrics == kit.design_metrics(density=density)
                 assert metrics.control_height == target
                 for widget in controls:
                     expected = 16 if widget is switch and density == "dense" else target
@@ -97,7 +97,7 @@ def test_room_for_larger_fonts(app):
     font.setPixelSize(25)
     app.setFont(font)
     for density in ("dense", "compact", "comfortable"):
-        kit.apply_theme(app, "system", density=density)
+        kit.apply_theme(app, theme="system", density=density)
         metrics = kit.design_metrics()
         for field in (kit.Button("Next"), kit.AddButton(), kit.AddButton("Add"), kit.FileLineEdit(),
                       QtWidgets.QLineEdit(), QtWidgets.QSpinBox(), kit.OnOffButton(), kit.StarRatingWidget()):
@@ -135,7 +135,7 @@ def test_variant_feedback_preserves_dimensions(app):
     with pytest.raises(ValueError, match="variant"):
         kit.Button("Bad", variant="invalid")
     with pytest.raises(ValueError, match="density"):
-        kit.design_metrics("invalid")
+        kit.design_metrics(density="invalid")
     host = QtWidgets.QWidget()
     row = kit.HBoxLayout(host)
     buttons = [kit.Button("Sample", variant=name) for name in ("default", "primary", "danger", "flat", "subtle")]
@@ -145,7 +145,7 @@ def test_variant_feedback_preserves_dimensions(app):
     try:
         for density in ("native", "dense", "compact", "comfortable"):
             for theme in ("light", "dark"):
-                kit.apply_theme(app, theme, density=density, error="#d34442")
+                kit.apply_theme(app, theme=theme, density=density, error="#d34442")
                 settle(app)
                 hints = [button.sizeHint() for button in buttons]
                 assert len({hint.height() for hint in hints}) == 1

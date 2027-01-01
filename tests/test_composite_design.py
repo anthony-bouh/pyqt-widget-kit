@@ -52,7 +52,7 @@ def test_composite_actions_and_editors_track_live_density(app):
         assert isinstance(slider.lower_spin, kit.DoubleSpinBox)
         assert isinstance(row.editors[0], kit.LineEdit)
         for density in ("dense", "comfortable", "compact", "dense"):
-            kit.apply_theme(app, "light", density=density)
+            kit.apply_theme(app, theme="light", density=density)
             settle(app)
             metrics = kit.design_metrics()
             assert query.lineEdit().layout().contentsMargins().left() == metrics.inline_margin
@@ -89,7 +89,7 @@ def test_hover_toolbar_reflows_without_resizing_the_figure(app):
         assert isinstance(panel.mode_combo, kit.ComboBox)
         assert isinstance(panel.marker_size_spin, kit.SpinBox)
         for density in ("dense", "comfortable", "dense"):
-            kit.apply_theme(app, "dark", density=density)
+            kit.apply_theme(app, theme="dark", density=density)
             settle(app)
             metrics = kit.design_metrics()
             toolbar = chart.hover_toolbar

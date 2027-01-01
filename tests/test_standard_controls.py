@@ -10,7 +10,6 @@ from PyQt6 import QtCore, QtGui, QtTest, QtWidgets
 from PyQt6.QtCore import Qt
 
 import pyqt_widget_kit as kit
-from pyqt_widget_kit import controls
 
 
 @pytest.fixture
@@ -36,13 +35,12 @@ def test_standard_fields_keep_qt_geometry_as_density_changes(app):
         field_type, qt_type = getattr(kit, name), getattr(QtWidgets, "Q" + name)
         field, reference = field_type(), qt_type()
         assert isinstance(field, qt_type)
-        assert getattr(controls, name) is field_type
         form.addRow(field, reference)
         rows.append((field, reference))
     host.show()
     try:
         for density in ("dense", "comfortable", "compact", "native"):
-            kit.apply_theme(app, "light", density=density)
+            kit.apply_theme(app, theme="light", density=density)
             app.processEvents()
             for field, reference in rows:
                 assert field.sizeHint().height() == reference.sizeHint().height(), type(field)
@@ -53,7 +51,7 @@ def test_standard_fields_keep_qt_geometry_as_density_changes(app):
 
 def test_invalid_state_repaints_without_mutating_the_form(app):
     color = QtGui.QColor("#db295c")
-    kit.apply_theme(app, "light", density="dense", error=color.name())
+    kit.apply_theme(app, theme="light", density="dense", error=color.name())
     field = kit.LineEdit("draft")
     field.show()
     try:

@@ -5,10 +5,7 @@ from __future__ import annotations
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from . import icons
-from .controls import Button, ComboBox, LineEdit, SpinBox
-from .design import Label
-from .layouts import HBoxLayout, VBoxLayout
+from . import Button, ComboBox, HBoxLayout, Label, LineEdit, SpinBox, VBoxLayout, icons
 
 
 _CATEGORIES = ("Interface", "Color files", "Monochrome files")

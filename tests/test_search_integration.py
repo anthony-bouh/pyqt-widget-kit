@@ -175,7 +175,7 @@ def test_default_editable_combo_keeps_free_text(app):
     combo.deleteLater()
 
 
-def test_filter_changes_once_after_validation_and_keeps_legacy_signals(app):
+def test_filter_changes_once_after_validation_without_repeating_text_changes(app):
     field = RegexLineEdit()
     assert field.clearButton() is None and not field.isClearButtonEnabled()
     changes = QSignalSpy(field.filterChanged)
@@ -185,7 +185,7 @@ def test_filter_changes_once_after_validation_and_keeps_legacy_signals(app):
     field.setText("[")
     assert states == [("[", False, None)]
     field.setRegexEnabled(False)
-    assert len(changes) == 2 and list(texts) == [["["], ["["]]
+    assert len(changes) == 2 and list(texts) == [["["]]
     assert states[-1][1] and states[-1][2].fullmatch("[")
     field.setCaseSensitivity(False)
     field.setMultiRegexEnabled(True)
@@ -197,7 +197,7 @@ def test_filter_changes_once_after_validation_and_keeps_legacy_signals(app):
     field.setMultiRegexEnabled(True)
     field.setTextWithoutValidation("silent")
     assert len(changes) == 6
-    field.setForcedInvalid(True, "Check the query")
+    field.setForcedInvalid(True, reason="Check the query")
     field.setForcedInvalid(False)
     assert len(changes) == 8
     field.deleteLater()

@@ -12,7 +12,8 @@ from ..controls.combo_boxes import ComboBox
 from ..controls.inputs import LineEdit
 from ..design.metrics import INLINE_MARGIN, INLINE_SPACING
 from ..design.typography import Label
-from ..layouts import HBoxLayout, VBoxLayout, equalize_widths
+from ..layouts.boxes import HBoxLayout, VBoxLayout
+from ..layouts.button_groups import equalize_widths
 from .pill_selector import PillSelector
 
 

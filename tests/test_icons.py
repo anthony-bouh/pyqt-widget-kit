@@ -11,7 +11,6 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtTest import QSignalSpy, QTest
 
 import pyqt_widget_kit as kit
-from pyqt_widget_kit import controls
 from pyqt_widget_kit import (
     BaseFigureWidget,
     DynamicRowListWidget,
@@ -19,8 +18,8 @@ from pyqt_widget_kit import (
     IconButton,
     RightLeftButton,
     UpDownButton,
-    resource_path,
 )
+from pyqt_widget_kit._resources import _resource_path
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -40,7 +39,7 @@ def test_missing_svg_uses_dummy_until_artwork_is_added(tmp_path: Path, monkeypat
     assert _image(IconButton(target.as_posix())) == dummy
 
     target.parent.mkdir()
-    target.write_bytes(Path(resource_path("svg/folder.svg")).read_bytes())
+    target.write_bytes(Path(_resource_path("svg/folder.svg")).read_bytes())
     assert _image(IconButton(target.as_posix())) == _image(IconButton("svg/folder.svg")) != dummy
 
 
@@ -90,7 +89,7 @@ def test_direction_buttons_switch_svg_with_state(widget, initial: str, toggled: 
     button = widget(parent)
     assert button.parent() is parent
     states = []
-    button.switch.connect(states.append)
+    button.toggled.connect(states.append)
     for direction in (initial, toggled, initial):
         assert _image(button) == _image(IconButton(f"svg/arrow-small-{direction}.svg"))
         assert button.toolTip().lower() == direction
@@ -108,10 +107,9 @@ def test_direction_buttons_switch_svg_with_state(widget, initial: str, toggled: 
     (kit.ConfirmButton, "Confirm", "check"),
 ])
 def test_action_presets_use_bundled_artwork_and_qt_signals(preset, label, svg):
-    assert preset.__name__ in kit.__all__ and preset.__name__ in controls.__all__
-    assert getattr(controls, preset.__name__) is preset
+    assert preset.__name__ in kit.API_GROUPS["controls"]
     parent = QtWidgets.QWidget()
-    button = preset(parent)
+    button = preset(parent=parent)
     assert isinstance(button, IconButton) and button.parent() is parent
     assert button.toolTip() == button.accessibleName() == label
     assert not button.text() and button.width() == button.height()
@@ -137,7 +135,7 @@ def test_action_customizations_and_accessible_labels():
     custom.setText("")
     assert custom.size() == QtCore.QSize(26, 26)
     assert custom.accessibleName() == "Choose a folder"
-    icon = QtGui.QIcon(resource_path("svg/file-icons/color/file-csv.svg"))
+    icon = QtGui.QIcon(_resource_path("svg/file-icons/color/file-csv.svg"))
     button = kit.AddButton("Import", icon=icon)
     assert button.text() == button.accessibleName() == button.toolTip() == "Import"
     assert button.icon().cacheKey() == icon.cacheKey()
@@ -158,7 +156,7 @@ def test_database_file_icons_follow_the_extension_and_keep_version_labels():
     for variant in ("black", "color"):
         images = {}
         for extension in (*extensions, "unknown"):
-            path = resource_path(f"svg/file-icons/{variant}/file-{extension}.svg")
+            path = _resource_path(f"svg/file-icons/{variant}/file-{extension}.svg")
             images[extension] = QtGui.QIcon(path).pixmap(64).toImage()
             assert not images[extension].isNull(), path
         assert all(images[ext] != images["unknown"] for ext in extensions)
@@ -188,12 +186,9 @@ def test_reusable_actions_in_lists_inputs_and_charts():
 
 
 def test_on_off_button_tracks_clicks_and_silent_restores(qapp):
-    assert controls.OnOffButton is kit.OnOffButton
     button = kit.OnOffButton()
     assert button.isCheckable() and not button.isChecked()
     assert button.sizeHint().width() > button.sizeHint().height()
-    states = []
-    button.switch.connect(states.append)
     toggled = QSignalSpy(button.toggled)
     off = _image(IconButton("svg/toggle-off.svg"))
     on = _image(IconButton("svg/toggle-on.svg"))
@@ -223,15 +218,14 @@ def test_on_off_button_tracks_clicks_and_silent_restores(qapp):
         button.setDisabled(True)
         button.click()
         verify(True)
-        assert states == [True, False, True]
-        assert [args[0] for args in toggled] == states
+        assert [args[0] for args in toggled] == [True, False, True]
     finally:
         button.close()
 
 
 def test_on_off_button_retains_custom_labels_and_initial_state():
     parent = QtWidgets.QWidget()
-    button = kit.OnOffButton(parent, checked=True, text="Live updates", tooltip="Refresh automatically")
+    button = kit.OnOffButton(parent=parent, checked=True, text="Live updates", tooltip="Refresh automatically")
     assert button.parent() is parent and button.isChecked()
     assert _image(button) == _image(IconButton("svg/toggle-on.svg"))
     button.toggle()

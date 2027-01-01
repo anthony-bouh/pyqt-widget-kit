@@ -19,9 +19,10 @@ from . import (
     OnOffButton, OpenAIRegexAssistant, PillButton, PillSelector, QuantityLineEdit,
     RangeListLineEdit, RangeSlider, RegexLineEdit, RemoveButton,
     RightLeftButton, ScatterFigureWidget, SearchableComboBox, StarRatingWidget, StringFilterLineEdit, TimeLineEdit,
-    UpDownButton, VBoxLayout, VectorLineEdit, apply_theme, equalize_widths, load_stylesheets, restore_theme, value_adapter,
+    UpDownButton, VBoxLayout, VectorLineEdit, apply_theme, equalize_widths, restore_theme, value_adapter,
 )
 from ._comparison import ComparisonTabs
+from .theme import _widget_stylesheet
 from ._gallery_layouts import GallerySpacing
 from ._icon_browser import IconBrowser
 from .design.density import _density, _metrics_changed
@@ -302,10 +303,10 @@ class WidgetGallery(QtWidgets.QWidget):
             field.setEnabled(mode == 0)
         if mode:
             restore_theme(app)
-            kit = "\n" + load_stylesheets() if mode == 1 else ""
+            kit = "\n" + _widget_stylesheet() if mode == 1 else ""
             app.setStyleSheet(self._host_sheet + kit)
             return
-        apply_theme(app, self.theme.currentText().lower(), density=self.density.currentText().lower(),
+        apply_theme(app, theme=self.theme.currentText().lower(), density=self.density.currentText().lower(),
                     accent=self.accent.currentText().lower())
 
     def closeEvent(self, event) -> None:
@@ -575,8 +576,8 @@ class WidgetGallery(QtWidgets.QWidget):
                 verdict = "invalid filter"
             result.setText(f"Sample with status = ok and count = 4   ·   {verdict}")
 
-        filters.textChanged.connect(evaluate)
-        pattern.textChanged.connect(lambda: self.status.setText("Valid pattern" if pattern.isValid() else "Invalid pattern"))
+        filters.filterChanged.connect(evaluate)
+        pattern.filterChanged.connect(lambda: self.status.setText("Valid pattern" if pattern.isValid() else "Invalid pattern"))
         self._watch(filters.textChanged, "Conditions")
         evaluate()
 
@@ -645,8 +646,8 @@ class WidgetGallery(QtWidgets.QWidget):
         menu = QtWidgets.QMenu(self)
         for name in ("Measurements", "Settings", "Help"):
             menu.addAction(name).triggered.connect(lambda checked, n=name: self.status.setText(n))
-        for button in (IconButton("svg/refresh.svg", "Refresh"), UpDownButton(), RightLeftButton(),
-                       IconMenuButton(menu, "More actions"), PillButton("Pin selection")):
+        for button in (IconButton("svg/refresh.svg", tooltip="Refresh"), UpDownButton(), RightLeftButton(),
+                       IconMenuButton(menu, tooltip="More actions"), PillButton("Pin selection")):
             row.addWidget(button)
             button.clicked.connect(lambda checked, b=button: self.status.setText(
                 (b.toolTip() or b.text()) + ("   ·   Selected" if checked else "")
@@ -775,13 +776,13 @@ class WidgetGallery(QtWidgets.QWidget):
                 figure.add_points(x, 20 + 0.4*x + 7*np.sin(x/8 + phase), series_name=name, auto_range=False)
         else:
             x = np.linspace(0, 10, 501)
-            figure.add_dataset(np.sin(2*x) * np.exp(-x/12), x, name="Signal")
-            figure.add_dataset(0.55*np.cos(2*x), x, name="Reference")
+            figure.add_dataset(np.sin(2*x) * np.exp(-x/12), x=x, name="Signal")
+            figure.add_dataset(0.55*np.cos(2*x), x=x, name="Reference")
         figure.auto_range(padding=0.1)
 
     def _line_chart(self, page) -> None:
         self.line = BaseFigureWidget()
-        self.line.set_titles("", "Time (s)", "Amplitude")
+        self.line.set_titles(title="", x="Time (s)", y="Amplitude")
         self.line.line_width = 2
         actions = self._plot(page, self.line, "Signal and reference")
         add = AddButton(text="Add region")
@@ -793,7 +794,7 @@ class WidgetGallery(QtWidgets.QWidget):
         self.scatter = ScatterFigureWidget()
         self.scatter.marker_size = 9
         self.scatter.set_legend_position("top-left")
-        self.scatter.set_titles("", "Time (min)", "Reading")
+        self.scatter.set_titles(title="", x="Time (min)", y="Reading")
         actions = self._plot(page, self.scatter, "Measurements")
         select = CheckBox("Rectangle selection")
         select.toggled.connect(self.scatter.enable_rectangle_selection)

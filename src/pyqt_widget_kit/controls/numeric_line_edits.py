@@ -8,6 +8,8 @@ import operator
 import re
 from decimal import Decimal
 
+from PyQt6 import QtWidgets
+
 from .formatted_line_edit import FormattedLineEdit
 
 
@@ -51,11 +53,11 @@ class ExpressionLineEdit(FormattedLineEdit[float]):
 
     _placeholder = "12 * 5 or sqrt(144)"
 
-    def __init__(self, *args, decimals: int = 3, **kwargs) -> None:
+    def __init__(self, text: str = "", parent: QtWidgets.QWidget | None = None, *, decimals: int = 3) -> None:
         if type(decimals) is not int or not 0 <= decimals <= 15:
             raise ValueError("decimals must be an integer from 0 to 15")
         self._decimals = decimals
-        super().__init__(*args, **kwargs)
+        super().__init__(text, parent)
 
     def parseText(self, text: str) -> tuple[str, float]:
         if len(text) > 256 or not re.fullmatch(r"[a-zA-Z0-9.,+*/^%() \t-]+", text):
@@ -95,11 +97,11 @@ def _unit_info(symbol: str) -> tuple[int, Decimal]:
 class QuantityLineEdit(FormattedLineEdit[float]):
     """Show a measurement in target_unit. Bare numbers use this unit."""
 
-    def __init__(self, *args, target_unit: str = "ms", **kwargs) -> None:
+    def __init__(self, text: str = "", parent: QtWidgets.QWidget | None = None, *, target_unit: str = "ms") -> None:
         _unit_info(target_unit)
         self._target_unit = target_unit
         self._placeholder = target_unit
-        super().__init__(*args, **kwargs)
+        super().__init__(text, parent)
 
     def targetUnit(self) -> str:
         return self._target_unit
@@ -180,13 +182,13 @@ class VectorLineEdit(FormattedLineEdit[tuple[float, ...]]):
 
     _placeholder = "1, 2, 3"
 
-    def __init__(self, *args, dimensions: int | None = None, **kwargs) -> None:
+    def __init__(self, text: str = "", parent: QtWidgets.QWidget | None = None, *, dimensions: int | None = None) -> None:
         if dimensions is not None and (type(dimensions) is not int or dimensions < 1):
             raise ValueError("dimensions must be a positive integer or None")
         self._dimensions = dimensions
         if dimensions is not None:
             self._placeholder = f"{dimensions} coordinates" if dimensions != 1 else "1 coordinate"
-        super().__init__(*args, **kwargs)
+        super().__init__(text, parent)
 
     def parseText(self, text: str) -> tuple[str, tuple[float, ...]]:
         body = _unbracket(text)

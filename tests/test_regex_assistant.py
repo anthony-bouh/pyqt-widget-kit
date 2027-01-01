@@ -78,7 +78,7 @@ def test_preview_is_local_async_and_apply_is_one_undoable_change(field):
 
     def provider(request):
         calls.append((request, threading.get_ident()))
-        return RegexSuggestion(r"^temp_\d+$;^rpm$", "<b>Two alternatives</b>")
+        return RegexSuggestion(r"^temp_\d+$;^rpm$", explanation="<b>Two alternatives</b>")
 
     field.setAssistant(provider)
     field.setSamples(["TEMP_02", "pressure", "rpm", "TEMP_02_extra"])
@@ -218,7 +218,7 @@ def test_clearing_draft_matches_all_and_cancel_preserves_filter(field):
 
 def test_repair_and_explain(field):
     field.setText("[")
-    field.setAssistant(lambda request: RegexSuggestion("[0-9]", "An ASCII digit."))
+    field.setAssistant(lambda request: RegexSuggestion("[0-9]", explanation="An ASCII digit."))
     field.assistantButton().click()
     popup = field._assistant_popup
     assert popup.action.currentText() == "Fix" and popup.preview.isEnabled()
@@ -227,7 +227,7 @@ def test_repair_and_explain(field):
     assert not field.isValid() and popup.apply.isEnabled()
     popup.apply.click()
     assert field.isValid() and field.text() == "[0-9]"
-    field.setAssistant(lambda request: RegexSuggestion("unexpected change", "An ASCII digit."))
+    field.setAssistant(lambda request: RegexSuggestion("unexpected change", explanation="An ASCII digit."))
     field.showAssistant()
     popup = field._assistant_popup
     popup.action.setCurrentText("Explain")

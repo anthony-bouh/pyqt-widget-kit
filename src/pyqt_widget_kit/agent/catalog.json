@@ -1,0 +1,1137 @@
+{
+  "themes": [
+    "system",
+    "dark",
+    "light"
+  ],
+  "densities": [
+    "native",
+    "dense",
+    "compact",
+    "comfortable"
+  ],
+  "accents": [
+    "teal",
+    "blue",
+    "plum"
+  ],
+  "default_accent": "teal",
+  "icons": [
+    "add_folder",
+    "ai_assistant",
+    "analytics",
+    "arrow_small_down",
+    "arrow_small_left",
+    "arrow_small_right",
+    "arrow_small_up",
+    "auto_sync",
+    "badge_check",
+    "bank",
+    "bars_progress",
+    "building_shield",
+    "calendar_day",
+    "check",
+    "chevron_down",
+    "chevron_up",
+    "clear",
+    "comment",
+    "comment_check",
+    "comment_exclamation",
+    "comment_heart",
+    "comment_info",
+    "comment_minus",
+    "comment_plus",
+    "commentaire_alt_check",
+    "confirmed_user",
+    "cross_small",
+    "diamond_exclamation",
+    "discover",
+    "disk",
+    "dots",
+    "dummy",
+    "duplicate",
+    "edit",
+    "euro",
+    "exclamation",
+    "file_css",
+    "file_css_mono",
+    "file_csv",
+    "file_csv_mono",
+    "file_db",
+    "file_db2",
+    "file_db2_mono",
+    "file_db3",
+    "file_db3_mono",
+    "file_db_mono",
+    "file_doc",
+    "file_doc_mono",
+    "file_docx",
+    "file_docx_mono",
+    "file_exe",
+    "file_exe_mono",
+    "file_gif",
+    "file_gif_mono",
+    "file_git",
+    "file_git_mono",
+    "file_h5",
+    "file_h5_mono",
+    "file_htm",
+    "file_htm_mono",
+    "file_html",
+    "file_html_mono",
+    "file_iso",
+    "file_iso_mono",
+    "file_jpeg",
+    "file_jpeg_mono",
+    "file_jpg",
+    "file_jpg_mono",
+    "file_mpg",
+    "file_mpg_mono",
+    "file_pdf",
+    "file_pdf_mono",
+    "file_php",
+    "file_php_mono",
+    "file_png",
+    "file_png_mono",
+    "file_ppt",
+    "file_ppt_mono",
+    "file_pptx",
+    "file_pptx_mono",
+    "file_py",
+    "file_py_mono",
+    "file_rar",
+    "file_rar_mono",
+    "file_s2db",
+    "file_s2db_mono",
+    "file_s3db",
+    "file_s3db_mono",
+    "file_sl2",
+    "file_sl2_mono",
+    "file_sl3",
+    "file_sl3_mono",
+    "file_sql",
+    "file_sql_mono",
+    "file_sqlite",
+    "file_sqlite2",
+    "file_sqlite2_mono",
+    "file_sqlite3",
+    "file_sqlite3_mono",
+    "file_sqlite_mono",
+    "file_sqlitedb",
+    "file_sqlitedb_mono",
+    "file_tex",
+    "file_tex_mono",
+    "file_txt",
+    "file_txt_mono",
+    "file_unknown",
+    "file_unknown_mono",
+    "file_wav",
+    "file_wav_mono",
+    "file_xls",
+    "file_xls_mono",
+    "file_xlsx",
+    "file_xlsx_mono",
+    "file_zip",
+    "file_zip_mono",
+    "filter",
+    "fit_page",
+    "folder",
+    "folder_open",
+    "global_research",
+    "grip_lines_horizontal",
+    "grip_lines_vertical",
+    "key",
+    "letter_case",
+    "lightbulb_on",
+    "mail",
+    "microchip_ai",
+    "minus_small",
+    "money_check_edit_alt",
+    "multiple_alt",
+    "network",
+    "page_image",
+    "pause",
+    "play",
+    "plus_small",
+    "poll_h",
+    "priority_arrows",
+    "refresh",
+    "regex",
+    "result_folder",
+    "rotate_right",
+    "search",
+    "search_alt",
+    "settings",
+    "shield_interrogation",
+    "square_crosshair",
+    "square_dashed_circle_minus",
+    "square_dashed_circle_plus",
+    "star",
+    "stop",
+    "sync",
+    "text",
+    "toggle_off",
+    "toggle_on",
+    "transaction_euro",
+    "trash",
+    "usd_circle",
+    "virtual_assistant",
+    "zoom_in",
+    "zoom_out"
+  ],
+  "icon_signature": "(*, color: str | QtGui.QColor | None = None, size: int | None = None) -> QIcon",
+  "symbols": {
+    "ACCENTS": {
+      "group": "theme",
+      "purpose": "List named accents.",
+      "when_to_use": "Populate an accent picker.",
+      "docstring": "",
+      "signature": null,
+      "signals": []
+    },
+    "API_GROUPS": {
+      "group": "extension_points",
+      "purpose": "Index root symbols by purpose.",
+      "when_to_use": "Find the appropriate widget or helper.",
+      "docstring": "",
+      "signature": null,
+      "signals": []
+    },
+    "Accent": {
+      "group": "theme",
+      "purpose": "Type preset accent names.",
+      "when_to_use": "Restrict a setting to built-in accents.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "teal",
+        "blue",
+        "plum"
+      ]
+    },
+    "AddButton": {
+      "group": "controls",
+      "purpose": "Add an item.",
+      "when_to_use": "Insert a new row or entry.",
+      "docstring": "Add an item to a collection.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "AutoWidthComboBox": {
+      "group": "controls",
+      "purpose": "Fit the widest choice.",
+      "when_to_use": "Keep all labels visible in an editable combo.",
+      "docstring": "Track the widest label, measuring only new rows during insertion.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "activated",
+        "currentIndexChanged",
+        "currentTextChanged"
+      ]
+    },
+    "BaseFigureWidget": {
+      "group": "composite",
+      "purpose": "Plot datasets with a toolbar.",
+      "when_to_use": "Manage curves, axes, regions and export.",
+      "docstring": "Common parent for pyqtgraph-driven widgets.\n\nThis class centralizes reusable plot configuration, styling, and helper\nmethods so concrete widgets (time-series, scatter, etc.) can share the\nsame behaviors. Subclasses can either pass an existing PlotWidget or let\nthe base class create one.",
+      "signature": "(parent: Optional[QtWidgets.QWidget] = None, *, plot: Optional[pg.PlotWidget] = None, with_legend: bool = True) -> None",
+      "signals": [
+        "cursorPositionChanged",
+        "settingsChanged"
+      ]
+    },
+    "BrowseButton": {
+      "group": "controls",
+      "purpose": "Show a folder action.",
+      "when_to_use": "Launch a custom picker.",
+      "docstring": "Browse for a file or directory.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "Button": {
+      "group": "controls",
+      "purpose": "Run an action.",
+      "when_to_use": "Choose a text button with optional icon and emphasis.",
+      "docstring": "Standard Qt push button with optional emphasis from the kit theme.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, icon: QIcon | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "ButtonSize": {
+      "group": "design",
+      "purpose": "Type icon button sizes.",
+      "when_to_use": "Use auto, a positive pixel size or None for flexible sizing.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "type": "int | None | Literal['auto']"
+    },
+    "ButtonVariant": {
+      "group": "design",
+      "purpose": "Type button roles.",
+      "when_to_use": "Choose action emphasis with variant=.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "default",
+        "primary",
+        "danger",
+        "flat",
+        "subtle"
+      ]
+    },
+    "CheckBox": {
+      "group": "controls",
+      "purpose": "Toggle a labeled option.",
+      "when_to_use": "Represent a boolean or partial check state.",
+      "docstring": "Checkable option with Qt's checked state and toggled signal.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "ClearButton": {
+      "group": "controls",
+      "purpose": "Clear a value.",
+      "when_to_use": "Reset an editor or selection.",
+      "docstring": "Clear a field or selection.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "ComboBox": {
+      "group": "controls",
+      "purpose": "Choose one item.",
+      "when_to_use": "Show a short list of choices with optional item data.",
+      "docstring": "Standard Qt choices with error feedback and configurable wheel changes.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "activated",
+        "currentIndexChanged",
+        "currentTextChanged"
+      ]
+    },
+    "Condition": {
+      "group": "composite",
+      "purpose": "Describe a parsed filter clause.",
+      "when_to_use": "Inspect StringFilterLineEdit.conditions().",
+      "docstring": "One parsed key comparison returned by StringFilterLineEdit.conditions().",
+      "signature": "(key_pattern: re.Pattern, op: str, value: Any, is_numeric: bool, *, value_pattern: re.Pattern | None = None) -> None",
+      "signals": []
+    },
+    "ConfirmButton": {
+      "group": "controls",
+      "purpose": "Accept an action.",
+      "when_to_use": "Save or confirm a choice.",
+      "docstring": "Accept an action or selection.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "DEFAULT_ACCENT": {
+      "group": "theme",
+      "purpose": "Identify the default accent.",
+      "when_to_use": "Initialize an accent preference.",
+      "docstring": "",
+      "signature": null,
+      "signals": []
+    },
+    "DENSITIES": {
+      "group": "theme",
+      "purpose": "List available densities.",
+      "when_to_use": "Populate a spacing picker.",
+      "docstring": "",
+      "signature": null,
+      "signals": []
+    },
+    "DateLineEdit": {
+      "group": "controls",
+      "purpose": "Parse a calendar date.",
+      "when_to_use": "Expand date shorthand to DD/MM/YYYY.",
+      "docstring": "Expand day/month[/year] or [year-]month-day to DD/MM/YYYY.\n\nMissing years use the current year. Two-digit years mean 2000 to 2099.\nDot separators and compact DDMM, DDMMYY and DDMMYYYY are also accepted.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "DeleteButton": {
+      "group": "controls",
+      "purpose": "Mark a destructive action.",
+      "when_to_use": "Permanently delete an item after app confirmation.",
+      "docstring": "Indicate a destructive action. The application handles confirmation.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "Density": {
+      "group": "theme",
+      "purpose": "Type a sizing profile.",
+      "when_to_use": "Annotate a density preference.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "native",
+        "dense",
+        "compact",
+        "comfortable"
+      ]
+    },
+    "DesignMetrics": {
+      "group": "design",
+      "purpose": "Describe immutable layout dimensions.",
+      "when_to_use": "Type a named sizing profile.",
+      "docstring": "Shared logical pixels for a density. Qt scales them for the display.",
+      "signature": "(*, control_height: int = 22, button_min_width: int = 104, icon_size: int = 16, inline_icon_size: int = 12, switch_height: int | None = 16, border_width: int = 1, border_radius: int = 4, spacing: int = 4, margin: int = 8, section_spacing: int = 8, padding: int = 5, inner_spacing: int = 4) -> None",
+      "signals": []
+    },
+    "DirectoryLineEdit": {
+      "group": "composite",
+      "purpose": "Choose a directory.",
+      "when_to_use": "Browse for a folder or allow typed paths.",
+      "docstring": "Directory picker. Set editable=True to type a path and let the host validate it.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, text: str = '', editable: bool = False, max_history: int = 0) -> None",
+      "signals": [
+        "textChanged",
+        "validityChanged"
+      ]
+    },
+    "DoubleSpinBox": {
+      "group": "controls",
+      "purpose": "Edit a decimal number.",
+      "when_to_use": "Set bounds, precision and a step.",
+      "docstring": "Decimal input with the same wheel policy as SpinBox.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "textChanged",
+        "valueChanged"
+      ]
+    },
+    "DuplicateButton": {
+      "group": "controls",
+      "purpose": "Copy an item.",
+      "when_to_use": "Create a new entry from an existing one.",
+      "docstring": "Make a copy of an item.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "DurationLineEdit": {
+      "group": "controls",
+      "purpose": "Parse elapsed time in seconds.",
+      "when_to_use": "Enter a duration with time units.",
+      "docstring": "Format an elapsed duration as HH:MM:SS[.fff] and return seconds.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "DynamicRowListWidget": {
+      "group": "composite",
+      "purpose": "Build mixed rows with a widget factory.",
+      "when_to_use": "Use several fields per row or lazy editors.",
+      "docstring": "Reorderable factory rows. Set lazy=True for uniform, restorable fields.",
+      "signature": "(widget_factory: Callable[[], list[QtWidgets.QWidget]], parent: QtWidgets.QWidget | None = None, *, lazy: bool = False) -> None",
+      "signals": [
+        "activated",
+        "clicked",
+        "currentTextChanged"
+      ]
+    },
+    "EditableStringListWidget": {
+      "group": "composite",
+      "purpose": "Edit a reorderable list of strings.",
+      "when_to_use": "Use built-in add, remove and duplicate actions.",
+      "docstring": "Single-click editing with the original reorder, remove and duplicate controls.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "activated",
+        "clicked",
+        "currentTextChanged",
+        "valuesChanged"
+      ]
+    },
+    "ExpressionLineEdit": {
+      "group": "controls",
+      "purpose": "Calculate a number.",
+      "when_to_use": "Accept arithmetic with configurable rounding.",
+      "docstring": "Evaluate basic arithmetic, powers, sqrt and abs, rounded to decimals.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, decimals: int = 3) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "FigureSettings": {
+      "group": "composite",
+      "purpose": "Type partial figure settings.",
+      "when_to_use": "Pass visual options to apply_settings().",
+      "docstring": "Visual settings accepted by BaseFigureWidget.apply_settings.\n\nAll keys are optional so callers can apply partial updates.",
+      "signature": null,
+      "signals": [],
+      "fields": {
+        "mode": "Literal['lines', 'markers', 'lines+markers']",
+        "line_width": "int",
+        "marker_size": "int",
+        "plot_title": "str",
+        "x_axis_title": "str",
+        "y_axis_title": "str",
+        "show_legend": "bool",
+        "show_grid_x": "bool",
+        "show_grid_y": "bool",
+        "grid_alpha": "float",
+        "log_x": "bool",
+        "log_y": "bool",
+        "crosshair": "bool"
+      }
+    },
+    "FigureSettingsPanel": {
+      "group": "composite",
+      "purpose": "Edit a figure interactively.",
+      "when_to_use": "Synchronize visible controls with a plot.",
+      "docstring": "Edit a figure live, keeping its toolbar and other panels synchronized.",
+      "signature": "(figure: BaseFigureWidget, parent: QtWidgets.QWidget | None = None, *, orientation: QtCore.Qt.Orientation = QtCore.Qt.Orientation.Horizontal) -> None",
+      "signals": []
+    },
+    "FileLineEdit": {
+      "group": "composite",
+      "purpose": "Pick a file.",
+      "when_to_use": "Open or save with extension checks or external validation.",
+      "docstring": "Single local file picker. Save mode chooses a path without writing to it.\n\nAn empty field is valid. Extensions are case-insensitive, with or without\na leading dot. Paths can be typed, picked in a dialog or dropped.\nWith validation=\"external\", only the host checks the supplied path.\nUse setForcedInvalid() to report the result. Set max_history to a positive\nlimit for recent path suggestions. History is never persisted by the kit.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, text: str = '', mode: Literal['open', 'save'] = 'open', extensions: Sequence[str] | str = (), validation: Literal['auto', 'external'] = 'auto', confirm_overwrite: bool = True, max_history: int = 0) -> None",
+      "signals": [
+        "textChanged",
+        "validityChanged"
+      ]
+    },
+    "FloatSlider": {
+      "group": "composite",
+      "purpose": "Adjust a decimal value.",
+      "when_to_use": "Combine a track and a precise numeric editor.",
+      "docstring": "A horizontal slider paired with a decimal editor.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, minimum: float = 0, maximum: float = 1, value: float | None = None, decimals: int = 2, step: float | None = None, suffix: str = '') -> None",
+      "signals": [
+        "valueChanged"
+      ]
+    },
+    "FlowLayout": {
+      "group": "layouts",
+      "purpose": "Wrap widgets onto more lines.",
+      "when_to_use": "Fit a variable number of items to available width.",
+      "docstring": "A custom layout that arranges widgets horizontally and wraps them to the next line\nwhen there is not enough space.",
+      "signature": "(parent: QWidget | None = None, *, margin: int = 0, spacing: int | None = None) -> None",
+      "signals": []
+    },
+    "FormLayout": {
+      "group": "layouts",
+      "purpose": "Pair labels and fields.",
+      "when_to_use": "Lay out a settings form.",
+      "docstring": "Label and field pairs with density-aware row and column spacing.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, sections: bool = False) -> None",
+      "signals": []
+    },
+    "FormattedLineEdit": {
+      "group": "controls",
+      "purpose": "Validate and format text on commit.",
+      "when_to_use": "Override parseText for a new format.",
+      "docstring": "Keep shorthand while editing, then format on Enter or focus loss.\n\nOverride parseText() for a custom format. A blank field is valid and\nhas no value. Invalid input stays visible and editable for correction.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "GridLayout": {
+      "group": "layouts",
+      "purpose": "Align rows and columns.",
+      "when_to_use": "Place items at explicit grid positions.",
+      "docstring": "A grid that respects explicit horizontal and vertical spacing.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, sections: bool = False) -> None",
+      "signals": []
+    },
+    "HBoxLayout": {
+      "group": "layouts",
+      "purpose": "Arrange widgets horizontally.",
+      "when_to_use": "Build a row with shared spacing.",
+      "docstring": "Horizontal layout. Use sections=True for the gap between groups of controls.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, sections: bool = False) -> None",
+      "signals": []
+    },
+    "HistoryComboBox": {
+      "group": "controls",
+      "purpose": "Remember submitted text.",
+      "when_to_use": "Recall recent entries, optionally via QSettings.",
+      "docstring": "Editable QComboBox with text history.\n\nFeatures:\n- User can type free text.\n- Press Enter to submit/store text.\n- Most recent entries are shown first.\n- Duplicate entries are moved to the top.\n- History length is limited.\n- Optional persistence with QSettings.\n- Up/Down arrows browse history when the popup is closed.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, max_history: int = 50, settings: QSettings | None = None, settings_key: str = 'history', case_sensitive: bool = False) -> None",
+      "signals": [
+        "activated",
+        "currentIndexChanged",
+        "currentTextChanged",
+        "historySubmitted"
+      ]
+    },
+    "HorizontalSlider": {
+      "group": "controls",
+      "purpose": "Slide through integers.",
+      "when_to_use": "Adjust a whole number on a horizontal track.",
+      "docstring": "Horizontal slider for integer values with continuous tracking.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "valueChanged"
+      ]
+    },
+    "IconButton": {
+      "group": "controls",
+      "purpose": "Run an action with an icon.",
+      "when_to_use": "Supply artwork when no preset fits.",
+      "docstring": "Use symbolic=True to tint a custom icon and variant=\"flat\" for borderless actions.",
+      "signature": "(icon: str | Path | QIcon, parent: QtWidgets.QWidget | None = None, *, tooltip: str = '', text: str = '', button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "IconMenuButton": {
+      "group": "controls",
+      "purpose": "Open a menu.",
+      "when_to_use": "Group secondary actions under a dots button.",
+      "docstring": "Open a QMenu from a dots button with an optional label.",
+      "signature": "(menu: QtWidgets.QMenu, parent: QtWidgets.QWidget | None = None, *, tooltip: str = '', text: str = '', button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "Label": {
+      "group": "controls",
+      "purpose": "Display text.",
+      "when_to_use": "Choose a heading, body, caption or error role.",
+      "docstring": "Use a title or section heading, supporting caption, error, or regular text.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, variant: LabelVariant = 'default') -> None",
+      "signals": []
+    },
+    "LabelVariant": {
+      "group": "design",
+      "purpose": "Type label roles.",
+      "when_to_use": "Choose text hierarchy with variant=.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "default",
+        "title",
+        "section",
+        "caption",
+        "error"
+      ]
+    },
+    "LineEdit": {
+      "group": "controls",
+      "purpose": "Edit one line of text.",
+      "when_to_use": "Collect free text with optional validation feedback.",
+      "docstring": "Single-line text input with optional error feedback.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "LineEditListWidget": {
+      "group": "composite",
+      "purpose": "Configure single-text rows.",
+      "when_to_use": "Control insertion, actions, read-only mode and height.",
+      "docstring": "Single-line settings with optional row actions and application-owned insertion.\n\nWith an edit action, double-click or press F2 to start editing. Without\nit, a single click edits the text. Read-only mode locks user changes\nwhile still allowing the host to load values.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, items: Iterable[str] = (), reorderable: bool = False, read_only: bool = False, actions: Sequence[RowAction] = ('edit', 'duplicate', 'delete'), fit_to_contents: bool = True) -> None",
+      "signals": [
+        "activated",
+        "clicked",
+        "currentTextChanged",
+        "valuesChanged"
+      ]
+    },
+    "MultiSelectComboBox": {
+      "group": "composite",
+      "purpose": "Select multiple choices in a popup.",
+      "when_to_use": "Filter options and show selected pills.",
+      "docstring": "Options have unique text. Results and signals follow insertion order.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, items: Iterable[str] = (), placeholder: str = 'Select items', max_pill_rows: int | None = 2) -> None",
+      "signals": [
+        "selectionChanged"
+      ]
+    },
+    "OnOffButton": {
+      "group": "controls",
+      "purpose": "Toggle a switch.",
+      "when_to_use": "Turn a setting on or off immediately.",
+      "docstring": "A sliding switch with an optional label and Qt's checked-state signals.\n\nThe track is 16 px high in native and dense modes and matches a push\nbutton in other modes. Use button_size=\"control\" to always match a button\nor supply a height in logical pixels for a fixed track.\nSupplying a custom icon requests a checkable icon button instead.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, checked: bool = False, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: SwitchSize = None, icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "OpenAIRegexAssistant": {
+      "group": "composite",
+      "purpose": "Provide optional OpenAI regex assistance.",
+      "when_to_use": "Enable explicit user requests with an API key.",
+      "docstring": "Use ChatGPT Instant via the Responses API. Reads OPENAI_API_KEY at request time.",
+      "signature": "(*, model: str = 'chat-latest', timeout: float = 30.0, api_key: str | None = None) -> None",
+      "signals": []
+    },
+    "PillButton": {
+      "group": "controls",
+      "purpose": "Show a checkable chip.",
+      "when_to_use": "Represent one standalone tag or filter.",
+      "docstring": "Checkable pill with stable width across selection changes.",
+      "signature": "(text: str, parent: QWidget | None = None) -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "PillSelector": {
+      "group": "composite",
+      "purpose": "Arrange selectable pills.",
+      "when_to_use": "Keep single or multiple choices visible in a wrapping layout.",
+      "docstring": "A reusable PyQt6 widget for selecting pills from a list of suggestions.\nSupports single and multi-selection modes.",
+      "signature": "(parent: QWidget | None = None) -> None",
+      "signals": [
+        "selectionChanged"
+      ]
+    },
+    "PlainTextEdit": {
+      "group": "controls",
+      "purpose": "Edit multiline plain text.",
+      "when_to_use": "Accept unformatted notes or code.",
+      "docstring": "Plain text editor with optional error feedback.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "selectionChanged",
+        "textChanged"
+      ]
+    },
+    "QuantityLineEdit": {
+      "group": "controls",
+      "purpose": "Convert a measurement.",
+      "when_to_use": "Normalize compatible units into a target unit.",
+      "docstring": "Show a measurement in target_unit. Bare numbers use this unit.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, target_unit: str = 'ms') -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "RangeListLineEdit": {
+      "group": "controls",
+      "purpose": "Expand integer ranges.",
+      "when_to_use": "Accept lists, inclusive ranges or Python slices.",
+      "docstring": "Expand integer selections such as 1,3,7-9 or 0:10:2 in input order.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "RangeSlider": {
+      "group": "composite",
+      "purpose": "Adjust two endpoints.",
+      "when_to_use": "Select a bounded numeric interval.",
+      "docstring": "Two draggable endpoints. Use Space to switch the active keyboard handle.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, minimum: float = 0, maximum: float = 100, values: tuple[float, float] | None = None, decimals: int = 0, step: float | None = None, suffix: str = '') -> None",
+      "signals": [
+        "valuesChanged"
+      ]
+    },
+    "RegexLineEdit": {
+      "group": "composite",
+      "purpose": "Validate a search pattern.",
+      "when_to_use": "Toggle literal, regex, case and multiple-pattern matching.",
+      "docstring": "Composite line edit with regex-aware validation, toggles, and signals.\n\nFeatures:\n- Regex toggle button to switch between regex mode and plain text (auto-escapes when off).\n- Case-sensitivity toggle button (`Aa`) that drives the compiled pattern flags.\n- Multi-regex toggle to allow `;`-separated patterns.\n- Live validation with border feedback and `validityChanged` signal.\n- Optional inline Clear action. It moves to More options in narrow fields.\n- Optional beta assistant for editing a draft with live sample matches.\n- Connect filterChanged() to refresh results once after each validated edit.\n- Helper APIs: `setTextWithoutValidation`, `setExample`, `compiledRegex`, `isValid`.\n\nExample of use:\n\n>>> regex_line_edit = RegexLineEdit()\n>>> regex_line_edit.setPlaceholderText(\"Enter regex...\")\n>>> regex_line_edit.validityChanged.connect(lambda is_valid: print(\"Valid\" if is_valid else \"Invalid\"))\n>>> regex_line_edit.textChanged.connect(lambda text: print(f\"Text changed: {text}\"))\n>>> regex_line_edit.filterChanged.connect(lambda: print(regex_line_edit.compiledRegex()))",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, multi_regex_enabled: bool = False, clear_button: bool = False, assistant: RegexProvider | None = None) -> None",
+      "signals": [
+        "assistanceFailed",
+        "filterChanged",
+        "suggestionApplied",
+        "textChanged",
+        "validityChanged"
+      ]
+    },
+    "RegexProvider": {
+      "group": "composite",
+      "purpose": "Type a regex assistant callback.",
+      "when_to_use": "Integrate a custom suggestion provider.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "type": "Callable[[RegexRequest], RegexSuggestion | str]"
+    },
+    "RegexRequest": {
+      "group": "composite",
+      "purpose": "Describe an assistant request.",
+      "when_to_use": "Read the requested operation, pattern and flags.",
+      "docstring": "Snapshot sent to a provider. The widget keeps preview samples separate.",
+      "signature": "(action: str, instruction: str, pattern: str, case_sensitive: bool, multiple: bool) -> None",
+      "signals": []
+    },
+    "RegexSuggestion": {
+      "group": "composite",
+      "purpose": "Return a suggested pattern.",
+      "when_to_use": "Include an optional explanation with a result.",
+      "docstring": "A single-line Python pattern and an optional plain-text explanation.",
+      "signature": "(pattern: str, *, explanation: str = '') -> None",
+      "signals": []
+    },
+    "RemoveButton": {
+      "group": "controls",
+      "purpose": "Detach an item.",
+      "when_to_use": "Remove from a list while preserving the original.",
+      "docstring": "Remove an item from a collection without implying deletion.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, tooltip: str | None = None, icon: str | Path | QIcon | None = None, button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "RightLeftButton": {
+      "group": "controls",
+      "purpose": "Toggle a horizontal arrow.",
+      "when_to_use": "Switch between right and left.",
+      "docstring": "Show a right arrow when unchecked and a left arrow when checked.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, text: str = '', button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "RowAction": {
+      "group": "composite",
+      "purpose": "Type list action names.",
+      "when_to_use": "Configure edit, duplicate, delete or remove in LineEditListWidget.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "edit",
+        "remove",
+        "delete",
+        "duplicate"
+      ]
+    },
+    "ScatterFigureWidget": {
+      "group": "composite",
+      "purpose": "Plot selectable points.",
+      "when_to_use": "Track per-point metadata, clicks and rectangular selections.",
+      "docstring": "Interactive scatter figure with per-point metadata and rectangular selection.\n\nThe widget deliberately does not load files or know application-specific\nconcepts. Callers provide x/y values and optional metadata dictionaries.\nSet max_points to retain only the newest samples per series, including\nqueued updates. By default, the number of samples is unlimited.",
+      "signature": "(parent: Optional[QtWidgets.QWidget] = None, *, plot: Optional[pg.PlotWidget] = None, with_legend: bool = True, max_points: int | None = None) -> None",
+      "signals": [
+        "cursorPositionChanged",
+        "pointClicked",
+        "pointsSelected",
+        "selectionActiveChanged",
+        "settingsChanged"
+      ]
+    },
+    "ScatterPointPayload": {
+      "group": "composite",
+      "purpose": "Type a scatter point record.",
+      "when_to_use": "Handle point and selection signals.",
+      "docstring": "Payload emitted when a scatter point is clicked or selected.",
+      "signature": null,
+      "signals": [],
+      "fields": {
+        "series": "str",
+        "index": "int",
+        "x": "float",
+        "y": "float",
+        "metadata": "dict[str, object]"
+      }
+    },
+    "SearchableComboBox": {
+      "group": "controls",
+      "purpose": "Filter choices as you type.",
+      "when_to_use": "Search a long list or require a known choice.",
+      "docstring": "Filter choices as you type. Optionally require a known selection.\n\nWith selection_only, unmatched edits revert when editing ends. An empty\nedit selects empty_index (-1 clears the selection). selectionCommitted\ncarries the source row for user choices, never programmatic changes.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, max_visible_items: int = 10, selection_only: bool = False, empty_index: int = -1) -> None",
+      "signals": [
+        "activated",
+        "currentIndexChanged",
+        "currentTextChanged",
+        "selectionCommitted"
+      ]
+    },
+    "SpinBox": {
+      "group": "controls",
+      "purpose": "Edit an integer.",
+      "when_to_use": "Set whole-number bounds and a step.",
+      "docstring": "Integer input. Disable wheel changes when used on scrollable pages.",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "textChanged",
+        "valueChanged"
+      ]
+    },
+    "StarRatingWidget": {
+      "group": "controls",
+      "purpose": "Rate with whole stars.",
+      "when_to_use": "Allow an unrated value of zero.",
+      "docstring": "Choose zero (unrated) through max_stars. Use value(), setValue() and valueChanged.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, max_stars: int = 5, value: int = 0) -> None",
+      "signals": [
+        "valueChanged"
+      ]
+    },
+    "StringFilterLineEdit": {
+      "group": "composite",
+      "purpose": "Parse comparisons against fields.",
+      "when_to_use": "Match key and value conditions against a mapping.",
+      "docstring": "Line edit with quick parsing/validation of string/numeric filter expressions.\n\nExamples of accepted filters (separated by ';'):\n    sensor/temperature >= 30\n    status == ok; cycle < 10\n    name == foo.*bar              # when regex mode enabled (value uses regex)\n\nExample of use:\n    >>> f = StringFilterLineEdit()\n    >>> f.setText(\"sensor/temperature>=30;status==ok\")\n    >>> f.isValid()\n    True\n    >>> f.conditions()\n    [Condition(...), ...]\n    >>> f.matches({\"sensor/temperature\": 32, \"status\": \"ok\"})\n    True",
+      "signature": "(parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "filterChanged",
+        "textChanged",
+        "validityChanged"
+      ]
+    },
+    "SwitchSize": {
+      "group": "design",
+      "purpose": "Type switch heights.",
+      "when_to_use": "Use control, a positive pixel height or None for density defaults.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "type": "int | None | Literal['control']"
+    },
+    "THEMES": {
+      "group": "theme",
+      "purpose": "List theme choices.",
+      "when_to_use": "Populate a theme picker.",
+      "docstring": "",
+      "signature": null,
+      "signals": []
+    },
+    "TextEdit": {
+      "group": "controls",
+      "purpose": "Edit rich text.",
+      "when_to_use": "Accept formatted paragraphs.",
+      "docstring": "Rich text editor with optional error feedback.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "selectionChanged",
+        "textChanged"
+      ]
+    },
+    "Theme": {
+      "group": "theme",
+      "purpose": "Type a theme choice.",
+      "when_to_use": "Annotate a light, dark or system preference.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "system",
+        "dark",
+        "light"
+      ]
+    },
+    "ThemeTokens": {
+      "group": "extension_points",
+      "purpose": "Describe immutable resolved colors and QSS dimensions.",
+      "when_to_use": "Type a palette snapshot.",
+      "docstring": "Resolved QSS strings. Use QColor for colors and design_metrics() for pixel arithmetic.\n\nThe border, radius, pad and gap fields include the px suffix. The outline\ncolor is border_color. Read a fresh snapshot after a theme change.",
+      "signature": "(*, border: str, radius: str, pad: str, gap: str, window: str, base: str, alternate: str, button: str, text: str, window_text: str, button_text: str, muted: str, border_color: str, accent: str, highlighted_text: str, error: str, checked: str, progress: str) -> None",
+      "signals": []
+    },
+    "TimeLineEdit": {
+      "group": "controls",
+      "purpose": "Parse a time of day.",
+      "when_to_use": "Enter a clock reading without a date.",
+      "docstring": "Expand a 24-hour clock time such as 9, 930, 9:5 or 143025 to HH:MM:SS.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "UpDownButton": {
+      "group": "controls",
+      "purpose": "Toggle a vertical arrow.",
+      "when_to_use": "Switch between up and down.",
+      "docstring": "Show an up arrow when unchecked and a down arrow when checked.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, text: str = '', button_size: ButtonSize = 'auto', icon_size: int | None = None, symbolic: bool | None = None, variant: ButtonVariant = 'default') -> None",
+      "signals": [
+        "clicked",
+        "toggled"
+      ]
+    },
+    "VBoxLayout": {
+      "group": "layouts",
+      "purpose": "Stack widgets vertically.",
+      "when_to_use": "Build a column or a page of sections.",
+      "docstring": "Vertical layout. Use sections=True for the gap between groups of controls.",
+      "signature": "(parent: QtWidgets.QWidget | None = None, *, sections: bool = False) -> None",
+      "signals": []
+    },
+    "ValueAdapter": {
+      "group": "values",
+      "purpose": "Read, write and observe a form field.",
+      "when_to_use": "Type the result of value_adapter().",
+      "docstring": "Read, write and observe one field. Obtain via value_adapter(widget).",
+      "signature": "(widget: QtWidgets.QWidget, *, role: ValueRole = 'value') -> None",
+      "signals": [
+        "changed"
+      ]
+    },
+    "ValueRole": {
+      "group": "values",
+      "purpose": "Type adapter roles.",
+      "when_to_use": "Choose value for field content or data for combo IDs.",
+      "docstring": "",
+      "signature": null,
+      "signals": [],
+      "choices": [
+        "value",
+        "data"
+      ]
+    },
+    "VectorLineEdit": {
+      "group": "controls",
+      "purpose": "Parse a tuple of coordinates.",
+      "when_to_use": "Collect numeric components with optional fixed length.",
+      "docstring": "Parse coordinates with optional brackets and an optional fixed size.",
+      "signature": "(text: str = '', parent: QtWidgets.QWidget | None = None, *, dimensions: int | None = None) -> None",
+      "signals": [
+        "editingFinished",
+        "selectionChanged",
+        "textChanged",
+        "textEdited"
+      ]
+    },
+    "accent_color": {
+      "group": "theme",
+      "purpose": "Resolve an accent for a scheme.",
+      "when_to_use": "Preview a specific light or dark shade.",
+      "docstring": "Resolve a preset for a concrete scheme, or normalize a custom Qt color.",
+      "signature": "(accent: Accent | str | None, mode: Literal['light', 'dark']) -> str",
+      "signals": []
+    },
+    "agent_guide_path": {
+      "group": "extension_points",
+      "purpose": "Locate the installed agent rules.",
+      "when_to_use": "Read the guide or find the adjacent catalog.json.",
+      "docstring": "Locate AGENT_RULES.md beside the installed catalog.json.",
+      "signature": "() -> pathlib.Path",
+      "signals": []
+    },
+    "apply_theme": {
+      "group": "theme",
+      "purpose": "Opt into application styling.",
+      "when_to_use": "Apply or change a theme, density or app-specific rules.",
+      "docstring": "Style open and future widgets. System mode follows Qt and defaults to light.\n\nThe first call uses comfortable spacing and the selected theme's colors.\nNamed accents follow the active palette. Hex values stay fixed.\nFurther calls keep omitted options. Pass None for a default color and an\nempty string to remove extra QSS. Use restore_theme to return to the host.",
+      "signature": "(app: QtWidgets.QApplication, *, theme: Theme = 'light', density: Density | None = None, accent: Accent | str | None | EllipsisType = Ellipsis, error: str | None | EllipsisType = Ellipsis, extra_qss: str | None = None) -> None",
+      "signals": []
+    },
+    "design_metrics": {
+      "group": "design",
+      "purpose": "Read active or named dimensions.",
+      "when_to_use": "Use height_for(widget) when metrics are available.",
+      "docstring": "Get a named profile or the active one. Host and native sizing use Qt.",
+      "signature": "(*, density: Density | None = None) -> DesignMetrics | None",
+      "signals": []
+    },
+    "equalize_widths": {
+      "group": "layouts",
+      "purpose": "Match button widths.",
+      "when_to_use": "Keep related actions aligned as labels or density change.",
+      "docstring": "Keep labeled actions as wide as the longest natural size hint.\n\nThe default floor follows the active design profile. Set minimum_width=0\nfor the content width alone. Icon-only controls retain their own sizing.\nCalling this again moves the supplied buttons into a new group.",
+      "signature": "(*buttons: QtWidgets.QAbstractButton, minimum_width: int | None = None) -> None",
+      "signals": []
+    },
+    "icons": {
+      "group": "icons",
+      "purpose": "Provide palette-aware icon factories.",
+      "when_to_use": "Call icons.names() to discover icons and icons.name() to draw one.",
+      "docstring": "Bundled SVGs as scalable, palette-aware QIcons. No artwork is read at import time.",
+      "signature": null,
+      "signals": []
+    },
+    "restore_theme": {
+      "group": "theme",
+      "purpose": "Restore the host palette and stylesheet.",
+      "when_to_use": "Stop theming and system tracking.",
+      "docstring": "Disconnect system updates and restore the palette and QSS from before apply_theme.",
+      "signature": "(app: QtWidgets.QApplication) -> None",
+      "signals": []
+    },
+    "set_invalid": {
+      "group": "design",
+      "purpose": "Set validation feedback.",
+      "when_to_use": "Mark a field invalid without changing its value.",
+      "docstring": "Set the kit's validation state on a Qt field or custom host control.",
+      "signature": "(widget: QtWidgets.QWidget, invalid: bool) -> None",
+      "signals": []
+    },
+    "style_role": {
+      "group": "extension_points",
+      "purpose": "Tag and repolish a custom widget.",
+      "when_to_use": "Target app-specific extra_qss selectors.",
+      "docstring": "Tag a custom widget for extra_qss selectors and refresh its style.\n\nMatch kitRole, kitVariant and kitSize. Omit variant or size to clear it.",
+      "signature": "(widget: QtWidgets.QWidget, role: str, *, variant: str | None = None, size: str | None = None) -> None",
+      "signals": []
+    },
+    "theme_tokens": {
+      "group": "extension_points",
+      "purpose": "Read the current theme or host palette.",
+      "when_to_use": "Paint a custom widget with resolved colors.",
+      "docstring": "Return the active QSS values, falling back to the host palette outside a theme.\n\nBefore QApplication exists, use the light palette. Native and host sizing\nuse comfortable defaults for QSS dimensions and leave design_metrics() unset.",
+      "signature": "() -> ThemeTokens",
+      "signals": []
+    },
+    "value_adapter": {
+      "group": "values",
+      "purpose": "Get a widget-owned value binding.",
+      "when_to_use": "Load settings, observe changes or bind combo data.",
+      "docstring": "Return a widget-owned adapter. Use role='data' for combo box item IDs.",
+      "signature": "(widget: QtWidgets.QWidget, *, role: ValueRole = 'value') -> ValueAdapter",
+      "signals": []
+    }
+  }
+}

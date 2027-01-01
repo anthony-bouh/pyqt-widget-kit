@@ -104,8 +104,8 @@ def test_host_errors_survive_same_path_and_clear_once_on_change(qapp, create):
     field.setText("unchanged")
     changes = QSignalSpy(field.textChanged)
     validity = QSignalSpy(field.validityChanged)
-    field.setForcedInvalid(True, "Read error")
-    field.setForcedInvalid(True, "Offline")
+    field.setForcedInvalid(True, reason="Read error")
+    field.setForcedInvalid(True, reason="Offline")
     field.setText(field.text())
     assert not field.isValid() and field.property("invalid")
     assert editor.toolTip() == editor.accessibleDescription() == "Offline"
@@ -129,7 +129,7 @@ def test_dialog_options_cancel_and_selection(qapp, monkeypatch, tmp_path, mode, 
     method = "getOpenFileName" if mode == "open" else "getSaveFileName"
     monkeypatch.setattr(QtWidgets.QFileDialog, method, dialog)
     field = FileLineEdit(text="old.db", mode=mode, validation="external", confirm_overwrite=confirm)
-    field.setForcedInvalid(True, "Offline")
+    field.setForcedInvalid(True, reason="Offline")
     changed = QSignalSpy(field.textChanged)
     validity = QSignalSpy(field.validityChanged)
     field.browseButton().click()

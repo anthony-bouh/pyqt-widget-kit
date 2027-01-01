@@ -7,7 +7,9 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import ScatterFigureWidget, FigureSettingsPanel, load_stylesheets
+from pyqt_widget_kit import (
+    Button, CheckBox, FigureSettingsPanel, FlowLayout, HBoxLayout, Label, ScatterFigureWidget, VBoxLayout, apply_theme,
+)
 
 
 class ScatterFigureDemo(QtWidgets.QWidget):
@@ -16,35 +18,33 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         self.setWindowTitle("ScatterFigureWidget Demo")
 
         self.figure = ScatterFigureWidget()
-        self.figure.set_titles("Batch Measurements", "Temperature", "Pressure")
+        self.figure.set_titles(title="Batch Measurements", x="Temperature", y="Pressure")
         self.figure.set_legend_position("top-left")
 
         self.settings_panel = FigureSettingsPanel(self.figure)
 
-        self.selection_check = QtWidgets.QCheckBox("Rectangle")
-        self.add_button = QtWidgets.QPushButton("Add Series")
-        self.select_button = QtWidgets.QPushButton("Select Center")
-        self.clear_selection_button = QtWidgets.QPushButton("Clear Selection")
-        self.clear_button = QtWidgets.QPushButton("Clear")
-        self.status_label = QtWidgets.QLabel("Ready")
-        self.status_label.setMinimumWidth(340)
+        self.selection_check = CheckBox("Rectangle")
+        self.add_button = Button("Add Series", variant="primary")
+        self.select_button = Button("Select Center")
+        self.clear_selection_button = Button("Clear Selection")
+        self.clear_button = Button("Clear")
+        self.status_label = Label("Ready", variant="caption")
 
-        controls = QtWidgets.QHBoxLayout()
+        controls = HBoxLayout()
         controls.addWidget(self.settings_panel, 1)
         controls.addWidget(self.clear_button)
 
-        feature_controls = QtWidgets.QHBoxLayout()
+        feature_controls = FlowLayout()
         feature_controls.addWidget(self.selection_check)
         feature_controls.addWidget(self.add_button)
         feature_controls.addWidget(self.select_button)
         feature_controls.addWidget(self.clear_selection_button)
-        feature_controls.addStretch()
-        feature_controls.addWidget(self.status_label)
 
-        layout = QtWidgets.QVBoxLayout(self)
+        layout = VBoxLayout(self)
         layout.addLayout(controls)
         layout.addLayout(feature_controls)
         layout.addWidget(self.figure)
+        layout.addWidget(self.status_label)
 
         self.selection_check.toggled.connect(self._toggle_rectangle_selection)
         self.add_button.clicked.connect(lambda: self._add_series())
@@ -60,17 +60,11 @@ class ScatterFigureDemo(QtWidgets.QWidget):
         self.resize(980, 620)
 
     def _add_initial_data(self) -> None:
-        self._add_series("Batch A", "#0b7285", phase=0.0)
-        self._add_series("Batch B", "#c92a2a", phase=0.7)
+        self._add_series("Batch A", phase=0.0)
+        self._add_series("Batch B", phase=0.7)
         self._set_status("Initial scatter series loaded")
 
-    def _add_series(
-        self,
-        name: str | None = None,
-        color: str | None = None,
-        *,
-        phase: float | None = None,
-    ) -> None:
+    def _add_series(self, name: str | None = None, *, phase: float | None = None) -> None:
         self._series_counter += 1
         series_name = name or f"Batch {self._series_counter}"
         series_phase = phase if phase is not None else self._series_counter * 0.45
@@ -90,7 +84,6 @@ class ScatterFigureDemo(QtWidgets.QWidget):
             x,
             y,
             series_name=series_name,
-            color=color,
             metadata=metadata,
         )
         self._set_status(f"Added {series_name}")
@@ -136,7 +129,7 @@ class ScatterFigureDemo(QtWidgets.QWidget):
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
-    app.setStyleSheet(load_stylesheets())
+    apply_theme(app, theme="system", density="compact")
     window = ScatterFigureDemo()
     window.show()
     return app.exec()

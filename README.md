@@ -21,10 +21,10 @@ python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git"
 ```
 
 To install a specific revision, choose a tag from [Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases).
-This example uses `v5.4.0`.
+This example uses `v6.0.0`.
 
 ```bash
-python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v5.4.0"
+python -m pip install "git+https://github.com/anthony-bouh/pyqt-widget-kit.git@v6.0.0"
 ```
 
 Check the version currently installed in the active Python environment:
@@ -36,13 +36,8 @@ python -m pip show pyqt-widget-kit
 You can also download the wheel or source archive from
 [GitHub Releases](https://github.com/anthony-bouh/pyqt-widget-kit/releases/latest).
 
-When upgrading from 4.x, import widgets from `pyqt_widget_kit` instead of
-the removed flat modules. See the [5.0 migration notes](CHANGELOG.md#breaking-changes-in-50)
-for examples.
-
-When upgrading from 3.x, replace direct paths such as `ico/folder.png` with
-`svg/folder.svg`. See the [4.0 migration notes](CHANGELOG.md#breaking-changes)
-for changes to filtering and search.
+When upgrading, follow the [6.0 migration notes](CHANGELOG.md#breaking-changes-in-60)
+for root imports, keyword-only options, signals and styling.
 
 ## Quick Use
 
@@ -70,26 +65,45 @@ selector.show()
 app.exec()
 ```
 
-## Package structure
+## Public API and agent integration
 
-Version 5.0 groups controls, composite widgets, layouts and design helpers
-into separate packages. You can still import all public names from the root.
+Import from `pyqt_widget_kit` only. Use Qt directly for unwrapped types such
+as `QApplication` and `QWidget`. Choose a kit control, layout and variant,
+then connect your application logic. Importing the kit and creating controls
+preserve the host application's appearance.
 
-| Package | Responsibility |
-| --- | --- |
-| [design](src/pyqt_widget_kit/design) | Dimensions in `metrics.py`, profiles in `density.py`, palettes in `colors.py`, label roles in `typography.py` and variants in `variants.py` |
-| [controls](src/pyqt_widget_kit/controls) | Buttons, editors, combos, switches, stars, pills and sliders |
-| [composite](src/pyqt_widget_kit/composite) | File and search inputs, lists, multiple selections, numeric sliders and graphs |
-| [layouts](src/pyqt_widget_kit/layouts) | Boxes, forms, grids, wrapping rows and equal-width actions |
-| [styles](src/pyqt_widget_kit/styles) | QSS templates for Qt and kit widgets |
-| [icons.py](src/pyqt_widget_kit/icons.py) | Named SVG icons for standard Qt and kit widgets |
-| [theme.py](src/pyqt_widget_kit/theme.py) | Application palette, stylesheet, system appearance changes and restoration |
-| [values.py](src/pyqt_widget_kit/values.py) | Reading and writing typed field values |
+The root's `__all__` lists the supported names. `API_GROUPS[group][name]`
+explains each symbol's purpose and when to use it. The groups are `controls`,
+`composite`, `layouts`, `theme`, `design`, `values`, `icons` and `extension_points`.
+For example, find the right kind of editable list and load the guide shipped
+with the installed version.
 
-Use the package root for application code. For example, import `LineEdit`
-and `FileLineEdit` from `pyqt_widget_kit`. Code that imported implementation
-modules directly should use `pyqt_widget_kit.controls` or
-`pyqt_widget_kit.composite`. The old flat modules and `widgets.py` are gone.
+```python
+import json
+import pyqt_widget_kit as kit
+
+for name, notes in kit.API_GROUPS["composite"].items():
+    if name.endswith("ListWidget"):
+        print(name, notes["when_to_use"])
+
+guide = kit.agent_guide_path()
+print(guide.read_text(encoding="utf-8"))
+catalog = json.loads(guide.with_name("catalog.json").read_text(encoding="utf-8"))
+print(catalog["symbols"]["RegexLineEdit"]["signals"])
+```
+
+Point downstream agents to [AGENT_RULES.md](src/pyqt_widget_kit/agent/AGENT_RULES.md)
+and the adjacent [catalog.json](src/pyqt_widget_kit/agent/catalog.json).
+The catalog includes signatures, signals, docstrings, theme choices and icon
+names. After changing the API in a development checkout, regenerate it with
+`python -m pyqt_widget_kit.agent.build_catalog` and commit the updated JSON.
+
+Run `python -m pyqt_widget_kit.check app/ui dialogs.py` against Python files
+and directories. The checker reads source without executing it, reports
+`file:line: message` and exits with status 1 for violations. It flags wrapped
+Qt widgets and layouts, internal kit imports, local stylesheet calls and hex
+colors. Add `# kit: allow-raw` on a reported line only for an intentional
+custom widget or brand exception.
 
 ## Consistent forms
 
@@ -132,7 +146,7 @@ window.show()
 app.exec()
 ```
 
-- `Button` accepts the ordinary `QPushButton` constructor arguments. Use
+- Pass a label to `Button("Save")` and an optional `icon=icons.disk()`. Use
   `variant="primary"` for the main action, `"danger"` for destructive actions,
   `"flat"` for borderless controls or `"subtle"` for secondary actions.
   The default is `"default"`. The same variants work on icon and action buttons.
@@ -150,7 +164,7 @@ app.exec()
   `FlowLayout` uses the profile's inner spacing for wrapping rows.
   Explicit Qt spacing and margins take precedence.
 - `design_metrics()` returns the active, immutable `DesignMetrics` or `None`
-  for native or host sizing. Look up a profile with `design_metrics("dense")`.
+  for native or host sizing. Look up a profile with `design_metrics(density="dense")`.
   For custom controls, use `metrics.height_for(widget)` to allow for larger fonts.
 
 ## Action buttons
@@ -183,7 +197,7 @@ Pass `text=` or call `setText()` to show a label. Clearing the label restores
 the square shape. Automatic squares follow the themed row height. For a fixed
 edge length, pass `button_size=22`. Use `button_size=None` for layout sizing, `icon_size`
 for the artwork size, and `icon` for a custom path or `QIcon`. For example,
-`BrowseButton(icon="svg/folder.svg", tooltip="Choose a directory")` uses the
+`BrowseButton(icon=icons.folder(), tooltip="Choose a directory")` uses the
 closed folder icon.
 
 ### On/off toggle
@@ -210,9 +224,8 @@ updates.setChecked(False)
 ```
 
 Read the state with `isChecked()` or flip it with `toggle()`. Clicking or
-pressing Space flips the switch. The `switch(bool)` signal mirrors `toggled(bool)`
-for consistency with `UpDownButton` and `RightLeftButton`. Connect to one of
-these signals to handle each change once.
+pressing Space flips the switch. Use `toggled(bool)` on all three toggle
+buttons, including `UpDownButton` and `RightLeftButton`.
 
 Use `OnOffButton(button_size="control")` to match the current control height
 as the font and density change. Use `OnOffButton(button_size=22)` for a 22 px track or call
@@ -257,7 +270,7 @@ assert not draft
 
 - With `validation="external"`, the picker never probes the entered path.
   An explicit Browse opens a dialog. On Save, check the value in your app
-  and call `archive.setForcedInvalid(True, message)` on failure. A new path
+  and call `archive.setForcedInvalid(True, reason=message)` on failure. A new path
   clears that error. Use `setForcedInvalid(False)` to clear it yourself.
   Here `isValid()` means the host has reported no error. It does not imply
   the file exists. Both pickers expose `browse()` and their inline controls.
@@ -300,9 +313,8 @@ In selection-only mode, typing narrows suggestions. A confirmed choice emits
 `selectionCommitted(index)`. Unmatched edits revert, and clearing selects
 `empty_index` (default `-1`). Loading choices in code never commits a search.
 
-These options replace custom validation overrides, child-button lookups,
-external clear buttons and focus-loss handlers in applications using 4.0.
-The existing individual signals and free-text combo behavior remain available.
+Both `RegexLineEdit` and `StringFilterLineEdit` emit `filterChanged()` for
+changes to filtering options. Use `textChanged(str)` for the text alone.
 
 ## Inputs and editable lists
 
@@ -425,7 +437,7 @@ field.assistanceFailed.connect(print)
   moves to **More options** on narrow fields. Pass `None` to `setAssistant()`
   to remove it. To integrate a custom backend, supply a callable accepting a
   `RegexRequest` on a worker thread. Return a pattern string or
-  `RegexSuggestion(pattern, explanation)`. **Explain** requires an
+  `RegexSuggestion(pattern, explanation=message)`. **Explain** requires an
   explanation and keeps the current draft.
 
 ### Formatted inputs
@@ -597,7 +609,8 @@ their own editing shortcuts. Clearing or replacing the list resets row history.
 - `DynamicRowListWidget.from_list()` expects one value per editor in factory
   order. If a row cannot be restored, the existing rows stay intact. Spin
   box values must fit the configured range, and `QSpinBox` requires a whole
-  number.
+  number. Use combo labels, booleans for switches, plain strings for text
+  editors and lists of labels for pill selections.
 - For large lists with a uniform factory, use
   `DynamicRowListWidget(factory, lazy=True)`. The kit validates imports with
   one representative row and creates editors as rows scroll into view.
@@ -657,7 +670,7 @@ from pyqt_widget_kit import BaseFigureWidget
 
 figure = BaseFigureWidget()
 figure.add_dataset([2.0, 3.5, 3.0], name="Measurements")
-figure.set_titles("", "Sample", "Value")
+figure.set_titles(x="Sample", y="Value")
 figure.show()
 ```
 
@@ -688,18 +701,17 @@ when Qt first draws it.
 
 ```python
 from PyQt6 import QtCore, QtGui, QtWidgets
-from pyqt_widget_kit import icons
+from pyqt_widget_kit import Button, icons
 
 app = QtWidgets.QApplication([])
 window = QtWidgets.QMainWindow()
 window.setWindowIcon(icons.analytics())
-button = QtWidgets.QPushButton("Open folder")
-button.setIcon(icons.folder())
+button = Button("Open folder", icon=icons.folder())
 button.setIconSize(QtCore.QSize(24, 24))
 window.setCentralWidget(button)
 toolbar = window.addToolBar("Tools")
 toolbar.addAction(QtGui.QAction(icons.edit(), "Edit", window))
-toolbar.addAction(icons.trash(color="#E74C3C"), "Delete")
+toolbar.addAction(icons.trash(), "Delete")
 toolbar.addAction(icons.settings(size=24), "Settings")
 window.show()
 app.exec()
@@ -722,12 +734,11 @@ copy the import and the call for the selected icon.
 
 ### Custom and path-based icons
 
-Use a package-relative SVG path for a button that follows the Qt palette.
-For example, `IconButton("svg/folder.svg", "Browse")` uses the bundled folder
-icon. Missing interface icons display `svg/dummy.svg`. See [icons.md](icons.md)
+Use `IconButton(icons.folder(), tooltip="Browse")` for the bundled folder
+icon. See [icons.md](icons.md)
 for the list and chart icons and how to add artwork.
 
-For a toolbar, use `IconButton(my_svg, "Expand", symbolic=True, variant="flat")`.
+For a toolbar, use `IconButton(my_svg, tooltip="Expand", symbolic=True, variant="flat")`.
 The icon follows the widget palette and display scale, including disabled
 and checked states. Call `button.setIconSource(other_svg)` to swap artwork
 without managing a paint event or reapplying a stylesheet. The tint choice
@@ -740,22 +751,6 @@ Custom files and `QIcon` objects keep their colors by default.
 host's Qt style, palette and font. Importing the package and creating controls
 leave the application's appearance settings untouched.
 
-For widget-specific styling, append the kit sheet once, after the host's rules.
-Keep a copy of the original QSS if you rebuild it later.
-
-```python
-from pyqt_widget_kit import load_stylesheets
-
-host_qss = app.styleSheet()
-app.setStyleSheet(host_qss + "\n" + load_stylesheets())
-```
-
-With no arguments, `load_stylesheets()` loads only `widgets.qss`. It scopes rules
-to the kit, including inline actions, multi-select popups and plot toolbars.
-Standard controls retain their host styling. File, pattern and filter inputs
-show a diamond button for invalid input. Hover or click to read the error.
-Screen readers can access the message with or without a stylesheet.
-
 **Application-wide styling** is opt-in. Set your Qt style and font first, then
 call `apply_theme` on your existing `QApplication`. It replaces the palette and
 stylesheet for open and future widgets. Layout margins set by the application
@@ -765,13 +760,12 @@ remain under its control.
 from pyqt_widget_kit import apply_theme, restore_theme
 
 apply_theme(
-    app, "system", density="compact", accent="#276cc9",
-    extra_qss="QLineEdit#serialNumber { font-weight: bold; }",
+    app, theme="system", density="compact", accent="blue",
 )
 
 # Later, in a settings handler
-apply_theme(app, "dark")  # Keep the density, accent and extra QSS
-apply_theme(app, "light", accent=None, error=None)  # Use default colors
+apply_theme(app, theme="dark")  # Keep the density, accent and extra QSS
+apply_theme(app, theme="light", accent=None, error=None)  # Use default colors
 restore_theme(app)  # Return to the palette and QSS saved on the first call
 ```
 
@@ -787,6 +781,62 @@ light and dark backgrounds, or pass a hex color for a fixed choice.
 Application rules in `extra_qss` can reference the same tokens as the kit,
 including `$border`, `$radius`, `$pad` and `$error`. The theme resolves them
 again whenever the density or color scheme changes.
+
+### Custom widgets
+
+Use `style_role` for an app-specific component. It sets `kitRole`,
+`kitVariant` and `kitSize` and refreshes the widget's style. Omit an optional
+property or pass `None` to clear it. Scope the component's
+rules to these properties in the application's `extra_qss`.
+
+```python
+from PyQt6 import QtCore, QtGui, QtWidgets
+import pyqt_widget_kit as kit
+
+
+class StatusLight(QtWidgets.QFrame):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        kit.style_role(self, "status", variant="live", size="small")
+
+    def sizeHint(self):
+        metrics = kit.design_metrics()
+        side = metrics.height_for(self) if metrics is not None else self.fontMetrics().height()
+        return QtCore.QSize(side, side)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        tokens = kit.theme_tokens()
+        with QtGui.QPainter(self) as painter:
+            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(QtGui.QColor(tokens.accent))
+            radius = min(self.width(), self.height()) // 4
+            painter.drawEllipse(self.rect().center(), radius, radius)
+
+
+app = QtWidgets.QApplication([])
+rules = """
+QFrame[kitRole="status"][kitVariant="live"][kitSize="small"] {
+    background: $base;
+    border: $border solid $border_color;
+    border-radius: $radius;
+    padding: $pad;
+}
+"""
+kit.apply_theme(app, theme="system", extra_qss=rules)
+light = StatusLight()
+light.show()
+app.exec()
+```
+
+Read the immutable `ThemeTokens` snapshot inside `paintEvent` so repaints
+pick up theme changes. Colors such as `base`, `text`, `muted`, `accent`,
+`border_color` and `error` are strings accepted by `QColor`. The QSS dimensions
+`border`, `radius`, `pad` and `gap` include `px`. For arithmetic use
+`design_metrics()`. It returns `None` for native density and unthemed hosts,
+where QSS dimensions use comfortable defaults. Before applying a theme and
+after `restore_theme(app)`, colors follow the current application palette.
 
 ### Change mode and accent at runtime
 
@@ -808,14 +858,15 @@ def appearance_panel(app):
     panel = QtWidgets.QWidget()
     form = kit.FormLayout(panel)
 
-    mode = QtWidgets.QComboBox()
-    for name in ("system", "light", "dark"):
+    mode = kit.ComboBox()
+    for name in kit.THEMES:
         mode.addItem(name.title(), name)
     form.addRow("&Mode", mode)
 
-    density = QtWidgets.QComboBox()
-    for name in ("comfortable", "compact", "dense", "native"):
+    density = kit.ComboBox()
+    for name in kit.DENSITIES:
         density.addItem(name.title(), name)
+    density.setCurrentIndex(density.findData("comfortable"))
     form.addRow("&Density", density)
 
     choose = kit.Button("Choose color", variant="primary")
@@ -826,18 +877,18 @@ def appearance_panel(app):
     form.addRow("Accent", buttons)
 
     def update_appearance():
-        kit.apply_theme(app, mode.currentData(), density=density.currentData())
+        kit.apply_theme(app, theme=mode.currentData(), density=density.currentData())
 
     def choose_accent():
         current = app.palette().highlight().color()
         color = QtWidgets.QColorDialog.getColor(current, panel, "Choose accent")
         if color.isValid():
-            kit.apply_theme(app, mode.currentData(), accent=color.name())
+            kit.apply_theme(app, theme=mode.currentData(), accent=color.name())
 
     mode.currentIndexChanged.connect(update_appearance)
     density.currentIndexChanged.connect(update_appearance)
     choose.clicked.connect(choose_accent)
-    reset.clicked.connect(lambda: kit.apply_theme(app, mode.currentData(), accent=None))
+    reset.clicked.connect(lambda: kit.apply_theme(app, theme=mode.currentData(), accent=None))
     update_appearance()
     return panel
 
@@ -883,7 +934,7 @@ choose Fusion once at startup, before the first theme call.
 
 ```python
 app.setStyle("Fusion")
-apply_theme(app, "system", density="native")
+apply_theme(app, theme="system", density="native")
 ```
 
 The host chooses the base style and whether to use OS dialogs. When the
@@ -903,10 +954,6 @@ In every density, `extra_qss` comes last. Use targeted selectors with
 sufficient specificity for app-specific overrides. Omitted options keep their
 previous values across theme changes.
 Pass `extra_qss=""` to clear overrides or `None` for either color to reset it.
-
-Use `available_stylesheets()` to list bundled files. For a custom combination,
-`load_stylesheets("controls.qss", "widgets.qss")` renders named sheets in the
-supplied order. Use the loaders to resolve template values and SVG paths.
 
 ### Visual checks
 

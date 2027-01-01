@@ -13,8 +13,7 @@ from PyQt6.QtTest import QSignalSpy, QTest
 import pyqtgraph as pg
 
 import pyqt_widget_kit.composite.graph as graph_module
-from pyqt_widget_kit import FigureSettingsPanel
-from pyqt_widget_kit.composite.graph import BaseFigureWidget
+from pyqt_widget_kit import BaseFigureWidget, FigureSettingsPanel
 
 
 class FakeHDF5Dataset:
@@ -284,7 +283,7 @@ def test_data_ranges_ignore_nan_values(figure: BaseFigureWidget) -> None:
 
 
 def test_apply_settings_preserves_omitted_titles_and_uses_grid_alpha(figure: BaseFigureWidget) -> None:
-    figure.set_titles("Title", "X", "Y")
+    figure.set_titles(title="Title", x="X", y="Y")
 
     figure.apply_settings({"show_grid_x": False, "grid_alpha": 0.6})
 
@@ -404,7 +403,7 @@ def test_crosshair_can_be_enabled_and_disabled(figure: BaseFigureWidget) -> None
     assert figure._crosshair_label is not None
     assert figure._crosshair_label.isVisible() is False
 
-    figure.disable_crosshair()
+    figure.enable_crosshair(False)
 
     assert figure.crosshair_enabled is False
     assert figure._crosshair_vline.isVisible() is False
@@ -435,7 +434,7 @@ def test_hover_toolbar_exists_and_is_hidden_by_default(figure: BaseFigureWidget)
 
 
 def test_hover_toolbar_can_be_shown_and_syncs_button_state(figure: BaseFigureWidget) -> None:
-    figure.set_legend_visibility(False)
+    figure.show_legend = False
     figure.set_grid(x=False, y=False)
     figure.enable_crosshair(True)
 

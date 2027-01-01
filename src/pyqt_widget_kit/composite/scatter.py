@@ -318,12 +318,8 @@ class ScatterFigureWidget(BaseFigureWidget):
         curve.setData(x, y, data=points, clipToView=False)
         self.clear_highlight()
 
-    def clear(self) -> None:
-        """Clear scatter series, highlights and selection state."""
-        self.clear_trace()
-
     def clear_trace(self) -> None:
-        """The inherited toolbar and the public clear method share this path."""
+        """Clear scatter series, queued data, highlights and selection state."""
         self._flush_timer.stop()
         self._pending.clear()
         self.enable_rectangle_selection(False)

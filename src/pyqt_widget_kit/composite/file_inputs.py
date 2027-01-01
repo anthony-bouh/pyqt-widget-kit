@@ -9,8 +9,9 @@ from PyQt6.QtCore import QEvent, QStringListModel, Qt, QTimer, pyqtSignal
 
 from ._input_frame import InputFrame
 from ._validation import file_error, normalize_extensions
+from .._options import _check_flags
 from ..controls.buttons import BrowseButton, ClearButton
-from ..resources import _file_pixmap, _source_icon, resource_path
+from .._resources import _file_pixmap, _source_icon, _resource_path
 from ..design.metrics import INLINE_SPACING
 from ..design.density import _icon_size
 
@@ -66,6 +67,8 @@ class _PathLineEdit(InputFrame):
     def __init__(
         self, parent: QtWidgets.QWidget | None, *, browse: BrowseButton, clear_tooltip: str, max_history: int,
     ) -> None:
+        if type(max_history) is not int or max_history < 0:
+            raise ValueError("max_history must be a non-negative integer")
         super().__init__(parent)
         self._valid = True
         self._forced_error = ""
@@ -126,7 +129,7 @@ class _PathLineEdit(InputFrame):
         if self._history is not None and self.text().strip():
             self.set_history([self.text(), *self.history()])
 
-    def setForcedInvalid(self, invalid: bool = True, reason: str | None = None) -> None:
+    def setForcedInvalid(self, invalid: bool = True, *, reason: str | None = None) -> None:
         """Show a host error until the path changes or the host clears the error."""
         self._forced_error = (reason or "Invalid path.") if invalid else ""
         self._validate()
@@ -157,9 +160,10 @@ class DirectoryLineEdit(_PathLineEdit):
     """Directory picker. Set editable=True to type a path and let the host validate it."""
 
     def __init__(
-        self, parent: QtWidgets.QWidget | None = None, text: str = "", *,
+        self, parent: QtWidgets.QWidget | None = None, *, text: str = "",
         editable: bool = False, max_history: int = 0,
     ) -> None:
+        _check_flags(editable=editable)
         super().__init__(
             parent, browse=BrowseButton(tooltip="Browse for directory", icon="svg/folder.svg"),
             clear_tooltip="Clear directory", max_history=max_history,
@@ -184,11 +188,12 @@ class FileLineEdit(_PathLineEdit):
     """
 
     def __init__(
-        self, parent: QtWidgets.QWidget | None = None, text: str = "", *,
+        self, parent: QtWidgets.QWidget | None = None, *, text: str = "",
         mode: Literal["open", "save"] = "open", extensions: Sequence[str] | str = (),
         validation: Literal["auto", "external"] = "auto", confirm_overwrite: bool = True,
         max_history: int = 0,
     ) -> None:
+        _check_flags(confirm_overwrite=confirm_overwrite)
         if validation not in ("auto", "external"):
             raise ValueError("validation must be 'auto' or 'external'")
         super().__init__(
@@ -244,7 +249,7 @@ class FileLineEdit(_PathLineEdit):
         if text and extension != self._extension:
             self._extension = extension
             name = f"svg/file-icons/color/file-{extension}.svg"
-            if not extension.isalnum() or not Path(resource_path(name)).is_file():
+            if not extension.isalnum() or not Path(_resource_path(name)).is_file():
                 name = "svg/file-icons/color/file-unknown.svg"
             if name != self._icon_name:
                 self._icon_name = name

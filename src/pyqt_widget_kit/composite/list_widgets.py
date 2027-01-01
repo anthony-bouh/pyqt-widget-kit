@@ -9,17 +9,18 @@ from PyQt6.QtCore import (
     QEvent, QModelIndex, QPersistentModelIndex, QPoint, QRectF, QSignalBlocker, QSize, Qt, QTimer, pyqtSignal,
 )
 
+from .._options import _check_flags
 from ..controls.buttons import AddButton, DeleteButton, DuplicateButton, IconButton, RemoveButton
 from ..controls.inputs import LineEdit
 from ..design.density import design_metrics
 from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, INLINE_SPACING, ROW_HANDLE_ICON, ROW_HANDLE_SIZE, ROW_PADDING
 from ..design.typography import Label
-from ..layouts import HBoxLayout
+from ..layouts.boxes import HBoxLayout
 
-_RowAction = Literal["edit", "remove", "delete", "duplicate"]
+RowAction = Literal["edit", "remove", "delete", "duplicate"]
 _DEFAULT_ACTIONS = ("remove", "duplicate")
 _ACTION_BUTTONS = {
-    "edit": ("editButton", lambda: IconButton("svg/edit.svg", "Edit row")),
+    "edit": ("editButton", lambda: IconButton("svg/edit.svg", tooltip="Edit row")),
     "remove": ("binButton", lambda: RemoveButton(tooltip="Remove row")),
     "delete": ("deleteButton", lambda: DeleteButton(tooltip="Delete row")),
     "duplicate": ("dupButton", lambda: DuplicateButton(tooltip="Duplicate row")),
@@ -31,7 +32,7 @@ class _ListRow(QtWidgets.QWidget):
 
     focusLeft = pyqtSignal()
 
-    def __init__(self, editors: Sequence[QtWidgets.QWidget], actions: Sequence[_RowAction] = _DEFAULT_ACTIONS) -> None:
+    def __init__(self, editors: Sequence[QtWidgets.QWidget], actions: Sequence[RowAction] = _DEFAULT_ACTIONS) -> None:
         super().__init__()
         self.editors = list(editors)
         self.index = QPersistentModelIndex()
@@ -42,7 +43,7 @@ class _ListRow(QtWidgets.QWidget):
         layout.setContentsMargins(INLINE_SPACING, ROW_PADDING, INLINE_SPACING, ROW_PADDING)
 
         handle = IconButton(
-            "svg/grip-lines-horizontal.svg", "Reorder row", button_size=ROW_HANDLE_SIZE, icon_size=ROW_HANDLE_ICON,
+            "svg/grip-lines-horizontal.svg", tooltip="Reorder row", button_size=ROW_HANDLE_SIZE, icon_size=ROW_HANDLE_ICON,
         )
         self.handle = handle
         handle.setObjectName("reorderButton")
@@ -162,7 +163,7 @@ class _RowListWidget(QtWidgets.QListWidget):
     _row_actions = _DEFAULT_ACTIONS
     _show_empty_add = True
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self._prototype: _ListRow | None = None
         self.setBackgroundRole(QtGui.QPalette.ColorRole.Base)
@@ -399,8 +400,9 @@ class LineEditListWidget(_RowListWidget):
     def __init__(
         self, parent: QtWidgets.QWidget | None = None, *, items: Iterable[str] = (),
         reorderable: bool = False, read_only: bool = False,
-        actions: Sequence[_RowAction] = ("edit", "duplicate", "delete"), fit_to_contents: bool = True,
+        actions: Sequence[RowAction] = ("edit", "duplicate", "delete"), fit_to_contents: bool = True,
     ) -> None:
+        _check_flags(reorderable=reorderable, read_only=read_only, fit_to_contents=fit_to_contents)
         super().__init__(parent)
         self._row_actions = tuple(actions)
         if any(action not in _ACTION_BUTTONS for action in self._row_actions):
@@ -511,7 +513,7 @@ class LineEditListWidget(_RowListWidget):
         edit.textChanged.connect(self._notify_values)
         return row
 
-    def addRow(self, text: str = "", row: int | None = None) -> None:
+    def addRow(self, text: str = "", *, row: int | None = None) -> None:
         """Insert at row, appending by default. This does not take focus."""
         if not isinstance(text, str):
             raise TypeError("Expected a string")
@@ -588,7 +590,7 @@ class LineEditListWidget(_RowListWidget):
 
     def duplicate(self, item: _RowItem) -> None:
         if item is not None and self.row(item) >= 0:
-            self.addRow(self._values(item)[0], self.row(item) + 1)
+            self.addRow(self._values(item)[0], row=self.row(item) + 1)
 
     def to_list(self) -> list[str]:
         return [self._values(self.item(i))[0] for i in range(self.count())]
@@ -740,7 +742,7 @@ class EditableStringListWidget(LineEditListWidget):
 
     _show_empty_add = True
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent, reorderable=True, actions=_DEFAULT_ACTIONS, fit_to_contents=False)
         self.setMaximumHeight(200)
 
@@ -749,8 +751,11 @@ class DynamicRowListWidget(_RowListWidget):
     """Reorderable factory rows. Set lazy=True for uniform, restorable fields."""
 
     def __init__(
-        self, widget_factory: Callable[[], list[QtWidgets.QWidget]], parent=None, *, lazy: bool = False,
+        self, widget_factory: Callable[[], list[QtWidgets.QWidget]], parent: QtWidgets.QWidget | None = None, *, lazy: bool = False,
     ) -> None:
+        _check_flags(lazy=lazy)
+        if not callable(widget_factory):
+            raise TypeError("widget_factory must be callable")
         super().__init__(parent)
         self.widget_factory = widget_factory
         self._visible: list[QPersistentModelIndex] = []
@@ -832,17 +837,12 @@ class DynamicRowListWidget(_RowListWidget):
         self._populate(row, values)
         return row
 
-    def addRow(self, row: int | None = None) -> None:
+    def addRow(self, *, row: int | None = None) -> None:
         """Insert at the requested position, appending by default."""
         if self._prototype is None:
             self._insert_row(_RowItem([]), row, _ListRow(self.widget_factory()))
         else:
             self._insert_row(_RowItem(list(self._defaults)), row)
-
-    def _get_row_widgets(self, row_index: int) -> list[QtWidgets.QWidget]:
-        item = self.item(row_index)
-        row = self.itemWidget(item) if item is not None else None
-        return row.editors if isinstance(row, _ListRow) else []
 
     def duplicate(self, item: _RowItem) -> None:
         if item is not None and self.row(item) >= 0:

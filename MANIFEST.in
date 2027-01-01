@@ -1,3 +1,5 @@
 include CHANGELOG.md
 include examples/*.py
 include tests/conftest.py
+include src/pyqt_widget_kit/agent/*.md
+include src/pyqt_widget_kit/agent/*.json

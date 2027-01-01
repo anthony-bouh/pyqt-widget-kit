@@ -13,7 +13,7 @@ class FlowLayout(QLayout):
     when there is not enough space.
     """
 
-    def __init__(self, parent: QWidget | None = None, margin: int = 0, spacing: int | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, margin: int = 0, spacing: int | None = None) -> None:
         super().__init__(parent)
         self._items: list[QLayoutItem] = []
         if parent is not None:
@@ -32,9 +32,9 @@ class FlowLayout(QLayout):
             self.invalidate()
 
     def __del__(self) -> None:
-        item = self.takeAt(0)
-        while item:
-            item = self.takeAt(0)
+        # A rejected constructor call can leave a partially initialized layout.
+        if "_items" in vars(self):
+            self._items.clear()
 
     def addItem(self, item: QLayoutItem) -> None:
         self._items.append(item)

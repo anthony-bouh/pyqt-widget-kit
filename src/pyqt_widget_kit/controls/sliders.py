@@ -1,12 +1,14 @@
 """Single horizontal slider for integer values."""
 
+from __future__ import annotations
+
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
 
 
 class HorizontalSlider(QtWidgets.QSlider):
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        if "orientation" not in kwargs and (not args or not isinstance(args[0], Qt.Orientation)):
-            self.setOrientation(Qt.Orientation.Horizontal)
+    """Horizontal slider for integer values with continuous tracking."""
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
         self.setTracking(True)

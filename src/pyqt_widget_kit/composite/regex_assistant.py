@@ -28,7 +28,7 @@ class RegexSuggestion:
     """A single-line Python pattern and an optional plain-text explanation."""
 
     pattern: str
-    explanation: str = ""
+    explanation: str = field(default="", kw_only=True)
 
 
 RegexProvider = Callable[[RegexRequest], RegexSuggestion | str]
@@ -136,16 +136,16 @@ def _parse_response(data: bytes) -> RegexSuggestion:
             raise ValueError
     except (KeyError, TypeError, ValueError, RecursionError):
         raise ValueError("ChatGPT returned an incomplete or invalid suggestion. Try again.") from None
-    return RegexSuggestion(pattern, explanation)
+    return RegexSuggestion(pattern, explanation=explanation)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class OpenAIRegexAssistant:
     """Use ChatGPT Instant via the Responses API. Reads OPENAI_API_KEY at request time."""
 
     model: str = "chat-latest"
     timeout: float = 30.0
-    api_key: str | None = field(default=None, repr=False, kw_only=True)
+    api_key: str | None = field(default=None, repr=False)
 
     @property
     def name(self) -> str:

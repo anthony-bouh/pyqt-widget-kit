@@ -16,8 +16,9 @@ from pyqt_widget_kit import (
     AddButton, DeleteButton, DirectoryLineEdit, DynamicRowListWidget, EditableStringListWidget, FileLineEdit,
     FloatSlider, HistoryComboBox, IconButton,
     MultiSelectComboBox, OnOffButton, PillButton, RegexLineEdit, RemoveButton, SearchableComboBox, StringFilterLineEdit,
-    apply_theme, load_stylesheets, restore_theme,
+    apply_theme, restore_theme,
 )
+from pyqt_widget_kit.theme import _widget_stylesheet
 
 
 @pytest.fixture
@@ -85,7 +86,7 @@ def test_search_suggestions_match_the_dropdown_after_theme_changes(app):
     box.show()
     try:
         for theme, density in (("light", "comfortable"), ("dark", "dense"), ("light", "compact")):
-            apply_theme(app, theme, density=density)
+            apply_theme(app, theme=theme, density=density)
             if density == "dense":
                 box.setMaxVisibleItems(8)
                 box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -176,7 +177,7 @@ def test_inline_actions_stay_square_and_clear_the_frame(app, style):
         pairs[2][1].setText("[")
         for mode in ("host", "kit", "native", "dense", "compact", "comfortable", "dense", "native"):
             if mode == "kit":
-                app.setStyleSheet(load_stylesheets())
+                app.setStyleSheet(_widget_stylesheet())
             elif mode != "host":
                 apply_theme(app, density=mode)
             _settle(app)
@@ -214,7 +215,7 @@ def test_action_buttons_follow_density_labels_and_destructive_color(app):
     host.show()
     try:
         for mode, density in (("light", "compact"), ("dark", "comfortable"), ("light", "native")):
-            apply_theme(app, mode, density=density, error="#ec2769")
+            apply_theme(app, theme=mode, density=density, error="#ec2769")
             _settle(app)
             assert add.width() == add.height() == remove.width() == remove.height()
             assert 0 < add.iconSize().width() <= add.width() - 6
@@ -251,7 +252,7 @@ def test_fixed_icon_buttons_keep_their_size_under_host_button_rules(app):
     try:
         button.show()
         flexible.show()
-        for rules in (sheet, sheet + load_stylesheets(), ""):
+        for rules in (sheet, sheet + _widget_stylesheet(), ""):
             app.setStyleSheet(rules)
             _settle(app)
             assert button.size() == QtCore.QSize(20, 20)
@@ -284,7 +285,7 @@ def test_kit_sheet_preserves_other_controls_and_clears_nested_frames(app):
             return [(w.sizeHint(), w.palette().text().color(), w.palette().button().color()) for w in controls]
 
         before = appearance()
-        app.setStyleSheet(_HOST_QSS + "\n" + load_stylesheets())
+        app.setStyleSheet(_HOST_QSS + "\n" + _widget_stylesheet())
         assert appearance() == before
         _check_alignment(pairs)
         field = pairs[0][1]
@@ -315,7 +316,7 @@ def test_theme_switches_on_a_live_form(app, size):
             ("light", "comfortable", 32, 16, 8), ("dark", "dense", 22, 12, 4), ("dark", "compact", 26, 14, 5),
             ("dark", "native", 0, 0, 0), ("light", "compact", 26, 14, 5),
         ):
-            apply_theme(app, mode, density=density, accent="#745bce", error="#c43753")
+            apply_theme(app, theme=mode, density=density, accent="#745bce", error="#c43753")
             _settle(app)
             _check_alignment(pairs)
             field = pairs[0][1]
@@ -360,7 +361,7 @@ def test_native_neutral_borders_match_the_qt_editor(app):
         _settle(app)
         widths = [view.frameWidth() for view in views]
         for mode in ("light", "dark"):
-            apply_theme(app, mode, density="native")
+            apply_theme(app, theme=mode, density="native")
             host.setFocus()
             _settle(app)
             expected = top_border(line)
@@ -372,7 +373,7 @@ def test_native_neutral_borders_match_the_qt_editor(app):
             line.setFocus()
             _settle(app)
             assert top_border(line) != expected
-            apply_theme(app, mode, density="compact")
+            apply_theme(app, theme=mode, density="compact")
             _settle(app)
     finally:
         host.close()
@@ -393,7 +394,7 @@ def test_theme_keeps_windows_alive_only_during_restyle(app, monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(app, "setStyleSheet", restyle)
-        apply_theme(app, "dark")
+        apply_theme(app, theme="dark")
     gc.collect()
     assert ref() is None
 
@@ -414,15 +415,15 @@ def test_named_accents_follow_system_and_survive_density_changes(app, monkeypatc
     hints = _Hints()
     monkeypatch.setattr(app, "styleHints", lambda: hints)
     rules = "QLabel#sample { border: $border solid $error; padding: $pad; }"
-    apply_theme(app, "system", density="dense", accent=name, extra_qss=rules)
+    apply_theme(app, theme="system", density="dense", accent=name, extra_qss=rules)
     assert app.palette().highlight().color().name() == light
     assert app.styleSheet().endswith("QLabel#sample { border: 1px solid #b42335; padding: 5px; }")
-    apply_theme(app, "system", density="comfortable")
+    apply_theme(app, theme="system", density="comfortable")
     assert hints.receivers(hints.colorSchemeChanged) == 1
     hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)
     assert app.palette().highlight().color().name() == dark
     assert app.styleSheet().endswith("QLabel#sample { border: 1px solid #ff8e9b; padding: 9px; }")
-    apply_theme(app, "light", accent=None)
+    apply_theme(app, theme="light", accent=None)
     assert hints.receivers(hints.colorSchemeChanged) == 0
     assert app.palette().highlight().color().name() == "#086c66"
 
@@ -433,9 +434,9 @@ def test_system_theme_lifecycle_and_override_order(app, monkeypatch):
     app.setStyleSheet(_HOST_QSS)
     original = app.palette()
     override = "QLineEdit#custom { color: #db82cf; }"
-    apply_theme(app, "system", density="compact", accent="#3084bf", error="#bf3321", extra_qss=override)
+    apply_theme(app, theme="system", density="compact", accent="#3084bf", error="#bf3321", extra_qss=override)
     assert app.palette().base().color().lightness() > 128
-    apply_theme(app, "system")
+    apply_theme(app, theme="system")
     assert hints.receivers(hints.colorSchemeChanged) == 1
     field = FileLineEdit()
     field.lineEdit().setObjectName("custom")
@@ -452,14 +453,14 @@ def test_system_theme_lifecycle_and_override_order(app, monkeypatch):
             assert app.styleSheet().endswith(override)
             assert field.lineEdit().palette().text().color().name() == "#db82cf"
         with pytest.raises(ValueError):
-            apply_theme(app, "light", accent="not-a-color")
+            apply_theme(app, theme="light", accent="not-a-color")
         assert hints.receivers(hints.colorSchemeChanged) == 1
-        apply_theme(app, "dark")
+        apply_theme(app, theme="dark")
         assert hints.receivers(hints.colorSchemeChanged) == 0
         hints.colorSchemeChanged.emit(Qt.ColorScheme.Light)
         assert app.palette().base().color().lightness() < 128
         assert app.palette().highlight().color().name() == "#3084bf"
-        apply_theme(app, "system", accent=None, error=None, extra_qss="")
+        apply_theme(app, theme="system", accent=None, error=None, extra_qss="")
         assert not app.styleSheet().endswith(override)
         assert app.palette().highlight().color().name() != "#3084bf"
         restore_theme(app)
@@ -483,7 +484,7 @@ def test_tooltips_and_menus_follow_the_host_palette(app, density):
     menu = host.createStandardContextMenu()
     try:
         for mode in ("light", "dark"):
-            apply_theme(app, mode, density=density)
+            apply_theme(app, theme=mode, density=density)
             _settle(app)
             palette = app.palette()
             late = host.createStandardContextMenu()
@@ -513,7 +514,7 @@ def test_multi_select_popup_mouse_and_keyboard_after_switch(app):
     box.show()
     try:
         for mode in ("light", "dark"):
-            apply_theme(app, mode)
+            apply_theme(app, theme=mode)
             _settle(app)
             QTest.mouseClick(box.button, Qt.MouseButton.LeftButton)
             _settle(app)
@@ -537,7 +538,7 @@ def test_reorderable_names_stay_frameless_at_themed_editor_height(app):
     try:
         editor.setFocus()
         for theme, density in (("light", "comfortable"), ("dark", "compact")):
-            apply_theme(app, theme, density=density)
+            apply_theme(app, theme=theme, density=density)
             _settle(app)
             frame = QtWidgets.QStyle.PixelMetric.PM_DefaultFrameWidth
             assert editor.style().pixelMetric(frame, None, editor) == 0
@@ -563,7 +564,7 @@ def _drag_preview(rows):
 @pytest.mark.parametrize("theme,density", [("light", "native"), ("dark", "compact"), ("light", "comfortable")])
 def test_moved_rows_keep_editor_background_and_show_values_in_drag_preview(app, theme, density):
     app.setStyle("Fusion")
-    apply_theme(app, theme, density=density)
+    apply_theme(app, theme=theme, density=density)
     names = EditableStringListWidget()
     names.addRow("Baseline")
     names.addRow("Acquisition")
@@ -612,7 +613,7 @@ def test_plot_overlays_follow_palette_without_recoloring_data(app):
         brush = QtGui.QBrush(QtGui.QColor("#739eb7"))
         custom = chart.add_vertical_region(1, 2, brush=brush)
         for theme in ("light", "dark"):
-            apply_theme(app, theme)
+            apply_theme(app, theme=theme)
             _settle(app)
             palette = app.palette()
             assert chart._crosshair_label.color == palette.text().color()
@@ -685,7 +686,7 @@ def test_checked_switch_icon_tracks_the_button_foreground(app):
     button.show()
     try:
         for mode, density in (("dark", "compact"), ("light", "comfortable"), ("dark", "native")):
-            apply_theme(app, mode, density=density)
+            apply_theme(app, theme=mode, density=density)
             _settle(app)
             assert button.isChecked()
             palette = button.palette()
@@ -699,7 +700,7 @@ def test_checked_switch_icon_tracks_the_button_foreground(app):
 
 @pytest.mark.parametrize("density", ["native", "dense", "compact", "comfortable"])
 def test_switch_thumb_and_track_follow_state_and_layout(app, density):
-    apply_theme(app, "light", density=density)
+    apply_theme(app, theme="light", density=density)
     button = OnOffButton()
     button.show()
     white = QtGui.QColor(Qt.GlobalColor.white)

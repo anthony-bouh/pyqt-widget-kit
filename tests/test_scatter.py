@@ -10,7 +10,7 @@ from PyQt6 import QtWidgets
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 
-from pyqt_widget_kit.composite.scatter import ScatterFigureWidget
+from pyqt_widget_kit import ScatterFigureWidget
 
 
 @pytest.fixture(scope="module")
@@ -129,7 +129,7 @@ def test_clear_removes_series_and_selection_state(figure: ScatterFigureWidget) -
     figure.add_points([1.0], [2.0], series_name="Series", auto_range=False)
     figure.enable_rectangle_selection(True)
 
-    figure.clear()
+    figure.clear_trace()
 
     assert figure.series_names() == []
     assert figure.curves == []

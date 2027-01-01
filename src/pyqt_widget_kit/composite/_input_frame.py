@@ -4,6 +4,7 @@ from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSize, Qt
 
 from ..controls.buttons import IconButton
+from ..styles._roles import _repolish
 from ..controls.inputs import LineEdit
 from ..design.density import _icon_size, design_metrics
 from ..design.metrics import DEFAULT_ICON_BUTTON_SIZE, ICON_INSET, INLINE_MARGIN, INLINE_SPACING
@@ -52,7 +53,7 @@ class InputFrame(QtWidgets.QFrame):
             button.hide()
         self._secondary = actions
         if self._overflow is None:
-            self._overflow = IconButton("svg/dots.svg", "More options")
+            self._overflow = IconButton("svg/dots.svg", tooltip="More options")
             self._overflow.hide()
             self._add_action(self._overflow)
             self._overflow.clicked.connect(self._show_overflow)
@@ -123,9 +124,7 @@ class InputFrame(QtWidgets.QFrame):
         if self.property(name) != enabled:
             self.setProperty(name, enabled)
             if name == "invalid":
-                self._line_edit.style().unpolish(self._line_edit)
-                self._line_edit.style().polish(self._line_edit)
-                self._line_edit.update()
+                _repolish(self._line_edit)
 
     def _show_status(self, tooltip: str, valid: bool) -> None:
         self._line_edit.setToolTip(tooltip)

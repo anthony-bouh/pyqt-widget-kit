@@ -52,7 +52,7 @@ def capture(widget: QtWidgets.QWidget, path: Path, check: bool) -> None:
 
 
 def input_checks(app: QtWidgets.QApplication, path: Path, density: str, check: bool) -> None:
-    apply_theme(app, "dark", density=density)
+    apply_theme(app, theme="dark", density=density)
     panel = QtWidgets.QWidget()
     form = QtWidgets.QVBoxLayout(panel)
     form.setContentsMargins(18, 18, 18, 18)
@@ -109,7 +109,7 @@ def regex_assistant(gallery: WidgetGallery, path: Path, check: bool) -> None:
     field.showAssistant("Match sensor_temp_ followed by exactly three digits")
     popup = field._assistant_popup
     # Reference captures must never use a real API key or incur charges.
-    example = RegexSuggestion(r"^sensor_temp_\d{3}$", "Matches temperature sensors with a three-digit ID.")
+    example = RegexSuggestion(r"^sensor_temp_\d{3}$", explanation="Matches temperature sensors with a three-digit ID.")
     with patch.object(OpenAIRegexAssistant, "__call__", return_value=example):
         popup.preview.click()
         for _ in range(250):
@@ -180,7 +180,7 @@ def main() -> None:
     gallery.close()
     gallery.deleteLater()
     app.sendPostedEvents(gallery, QtCore.QEvent.Type.DeferredDelete)
-    apply_theme(app, "light", density="comfortable")
+    apply_theme(app, theme="light", density="comfortable")
     switches = QtWidgets.QWidget()
     switches.setBackgroundRole(QtGui.QPalette.ColorRole.Base)
     grid = QtWidgets.QGridLayout(switches)

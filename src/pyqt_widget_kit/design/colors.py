@@ -8,6 +8,7 @@ from PyQt6 import QtGui, QtWidgets
 
 Theme = Literal["system", "dark", "light"]
 THEMES: tuple[Theme, ...] = get_args(Theme)
+Accent = Literal["teal", "blue", "plum"]
 
 
 @dataclass(frozen=True)
@@ -27,24 +28,26 @@ _COLORS = {
     "dark": _Colors("#141b25", "#1d2735", "#263447", "#2a384a", "#edf3fb", "#afbed1", "#42546a", "#ff8e9b"),
 }
 
-_ACCENTS = {
+_ACCENTS: dict[Accent, dict[str, str]] = {
     "teal": {"light": "#086c66", "dark": "#61d5bf"},
     "blue": {"light": "#215fc4", "dark": "#84b7ff"},
     "plum": {"light": "#8144ae", "dark": "#d9a8ff"},
 }
-ACCENTS = tuple(_ACCENTS)
-DEFAULT_ACCENT = "teal"
+ACCENTS: tuple[Accent, ...] = tuple(_ACCENTS)
+DEFAULT_ACCENT: Accent = "teal"
 
 
-def accent_color(accent: str | None, mode: Literal["light", "dark"]) -> str:
+def accent_color(accent: Accent | str | None, mode: Literal["light", "dark"]) -> str:
     """Resolve a preset for a concrete scheme, or normalize a custom Qt color."""
     if mode not in _COLORS:
         raise ValueError(f"Expected a light or dark color scheme, got {mode!r}")
-    key = accent or DEFAULT_ACCENT
+    key = DEFAULT_ACCENT if accent is None else accent
     return _ACCENTS[key][mode] if key in _ACCENTS else _color(key).name()
 
 
 def _color(value: str) -> QtGui.QColor:
+    if not isinstance(value, str):
+        raise TypeError("Color must be a string")
     color = QtGui.QColor(value)
     if not color.isValid():
         raise ValueError(f"Unknown color {value!r}")

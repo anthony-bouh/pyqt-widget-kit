@@ -15,8 +15,9 @@ from PyQt6.QtTest import QSignalSpy, QTest
 from pyqt_widget_kit import (
     AutoWidthComboBox, DeleteButton, DirectoryLineEdit, DynamicRowListWidget, FileLineEdit, FloatSlider,
     LineEditListWidget, MultiSelectComboBox, OnOffButton, PillButton, PillSelector, RangeSlider, RegexLineEdit,
-    StringFilterLineEdit, apply_theme, resource_path, restore_theme,
+    StringFilterLineEdit, apply_theme, restore_theme,
 )
+from pyqt_widget_kit._resources import _resource_path
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -81,7 +82,7 @@ def test_open_and_save_file_validation_and_dialog_cancel(tmp_path, monkeypatch):
     field.browse()
     assert events == [True] and field.text() == str(file)
     assert field._icon.pixmap() is not None and not field._icon.pixmap().isNull()
-    assert field._icon.pixmap().toImage() == QtGui.QIcon(resource_path(
+    assert field._icon.pixmap().toImage() == QtGui.QIcon(_resource_path(
         "svg/file-icons/color/file-csv.svg"
     )).pixmap(field._icon.size(), field.devicePixelRatioF()).toImage()
     monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *args: ("", ""))
@@ -290,10 +291,10 @@ def test_native_density_matches_unstyled_qt(qapp, font_scope):
         spacing = layout.spacing()
 
         for theme, previous in [("light", "comfortable"), ("dark", "compact")]:
-            apply_theme(qapp, theme, density=previous)
+            apply_theme(qapp, theme=theme, density=previous)
             qapp.processEvents()
             previous_heights = [field.sizeHint().height() for field in fields]
-            apply_theme(qapp, theme, density="native", error="#bb0044")
+            apply_theme(qapp, theme=theme, density="native", error="#bb0044")
             qapp.processEvents()
             assert [w.sizeHint() for w in standard] == baseline
             assert layout.spacing() == spacing
@@ -308,7 +309,7 @@ def test_native_density_matches_unstyled_qt(qapp, font_scope):
             assert warning.isVisible() and warning.palette().buttonText().color().name() == "#bb0044"
             assert fields[0].height() == line.height()
             fields[0].setText("")
-            apply_theme(qapp, theme, density=previous)
+            apply_theme(qapp, theme=theme, density=previous)
             qapp.processEvents()
             assert [field.sizeHint().height() for field in fields] == previous_heights
     finally:
@@ -392,7 +393,7 @@ def test_gallery_pages_and_theme_switch(qapp):
         apply_theme(qapp, accent="#6108fa")
         assert qapp.palette().highlight().color().name() == "#6108fa"
         with pytest.raises(ValueError):
-            apply_theme(qapp, "unknown")
+            apply_theme(qapp, theme="unknown")
         with pytest.raises(ValueError, match="density"):
             apply_theme(qapp, density="unknown")
     finally:

@@ -214,11 +214,11 @@ def test_fit_tracks_rows_fonts_and_theme_or_restores_scrollbar(app, show):
     rows.removeRow(0)
     check_fit()
     for density in ("dense", "comfortable", "compact"):
-        apply_theme(app, "dark", density=density)
+        apply_theme(app, theme="dark", density=density)
         check_fit()
     rows.hide()
     for density in ("dense", "comfortable"):
-        apply_theme(app, "dark", density=density)
+        apply_theme(app, theme="dark", density=density)
         settle(app)
     rows.show()
     check_fit()

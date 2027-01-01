@@ -6,6 +6,7 @@ from typing import Any
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QEvent, QSettings, QSize, QSortFilterProxyModel, Qt, pyqtSignal
 
+from .._options import _check_flags
 from ..design.density import _icon_size, _metrics_changed, design_metrics
 from .inputs import _WheelField
 
@@ -17,14 +18,13 @@ class ComboBox(_WheelField, QtWidgets.QComboBox):
 class AutoWidthComboBox(ComboBox):
     """Track the widest label, measuring only new rows during insertion."""
 
-    def __init__(self, *arg, **kwargs) -> None:
-        super().__init__(*arg, **kwargs)
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
         self._widest = 0
         self.setEditable(True)
         line_edit = self.lineEdit()
         if line_edit:
             line_edit.setPlaceholderText("Select an option...")
-        self.currentIndexChanged.connect(self.on_selection_changed)
         self._watch_model()
 
     def _watch_model(self, *, disconnect: bool = False) -> None:
@@ -77,9 +77,6 @@ class AutoWidthComboBox(ComboBox):
         self._widest = 0
         self._measure_inserted(self.rootModelIndex(), 0, self.count() - 1)
 
-    def on_selection_changed(self, index) -> None:
-        pass
-
 
 class SearchableComboBox(ComboBox):
     """Filter choices as you type. Optionally require a known selection.
@@ -92,12 +89,15 @@ class SearchableComboBox(ComboBox):
     selectionCommitted = pyqtSignal(int)
 
     def __init__(
-        self, parent: QtWidgets.QWidget | None = None, max_visible_items: int = 10, *,
+        self, parent: QtWidgets.QWidget | None = None, *, max_visible_items: int = 10,
         selection_only: bool = False, empty_index: int = -1,
     ) -> None:
-        super().__init__(parent)
-        if empty_index < -1:
+        if type(max_visible_items) is not int or max_visible_items <= 0:
+            raise ValueError("max_visible_items must be a positive integer")
+        if type(empty_index) is not int or empty_index < -1:
             raise ValueError("empty_index must be -1 or a non-negative row")
+        _check_flags(selection_only=selection_only)
+        super().__init__(parent)
         self._selection_only = selection_only
         self._empty_index = empty_index
         self._last_commit: int | None = None
@@ -117,12 +117,12 @@ class SearchableComboBox(ComboBox):
         self.setMinimumContentsLength(20)
 
         # add a filter model to filter matching items
-        self.pFilterModel = QSortFilterProxyModel(self)
-        self.pFilterModel.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.pFilterModel.setSourceModel(self.model())
+        self._filter_model = QSortFilterProxyModel(self)
+        self._filter_model.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._filter_model.setSourceModel(self.model())
 
         # add a completer, which uses the filter model
-        completer = QtWidgets.QCompleter(self.pFilterModel, self)
+        completer = QtWidgets.QCompleter(self._filter_model, self)
         completer.setCompletionMode(QtWidgets.QCompleter.CompletionMode.UnfilteredPopupCompletion)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
 
@@ -150,7 +150,7 @@ class SearchableComboBox(ComboBox):
             QtWidgets.QApplication.instance().focusChanged.connect(self._focus_changed)
         self.setCompleter(completer)
         self.setMaxVisibleItems(max_visible_items)
-        self.textActivated.connect(self.on_completer_activated)
+        self.textActivated.connect(self._on_completer_activated)
 
         # Enable text elision in the line edit for long text
         if line_edit:
@@ -191,9 +191,9 @@ class SearchableComboBox(ComboBox):
         self._reset_commit()
         if self._selection_only and not text:
             # Empty input must not activate the first suggestion on Return.
-            self.pFilterModel.setFilterRegularExpression("(?!)")
+            self._filter_model.setFilterRegularExpression("(?!)")
         else:
-            self.pFilterModel.setFilterFixedString(text)
+            self._filter_model.setFilterFixedString(text)
         self._sync_completion_popup()
 
     def _sync_completion_popup(self) -> None:
@@ -205,7 +205,7 @@ class SearchableComboBox(ComboBox):
         if popup.layoutDirection() != self.layoutDirection():
             popup.setLayoutDirection(self.layoutDirection())
         # QCompleter reserves extra frame space that can expose part of the next row.
-        rows = min(self.maxVisibleItems(), self.pFilterModel.rowCount())
+        rows = min(self.maxVisibleItems(), self._filter_model.rowCount())
         if rows:
             popup.setMaximumHeight(rows * popup.sizeHintForRow(0) + 2 * popup.frameWidth())
 
@@ -274,7 +274,7 @@ class SearchableComboBox(ComboBox):
         for text in texts:
             self.addItem(text)
 
-    def on_completer_activated(self, text: str) -> None:
+    def _on_completer_activated(self, text: str) -> None:
         """Show the start of long labels after Qt accepts the completion."""
         if self.lineEdit() is not None:
             self.lineEdit().setCursorPosition(0)
@@ -282,15 +282,15 @@ class SearchableComboBox(ComboBox):
     def setModel(self, model) -> None:
         # on model change, update the models of the filter and completer as well
         super(SearchableComboBox, self).setModel(model)
-        self.pFilterModel.setSourceModel(model)
+        self._filter_model.setSourceModel(model)
         if self.completer() is not None:
-            self.completer().setModel(self.pFilterModel)
+            self.completer().setModel(self._filter_model)
 
     def setModelColumn(self, column) -> None:
         # on model column change, update the model column of the filter and completer as well
         if self.completer() is not None:
             self.completer().setCompletionColumn(column)
-        self.pFilterModel.setFilterKeyColumn(column)
+        self._filter_model.setFilterKeyColumn(column)
         super(SearchableComboBox, self).setModelColumn(column)
 
     def setCurrentIndex(self, index: int) -> None:
@@ -335,10 +335,13 @@ class HistoryComboBox(ComboBox):
         settings: QSettings | None = None,
         settings_key: str = "history",
         case_sensitive: bool = False,
-    ):
+    ) -> None:
+        _check_flags(case_sensitive=case_sensitive)
+        if type(max_history) is not int or max_history <= 0:
+            raise ValueError("max_history must be a positive integer")
         super().__init__(parent)
 
-        self._max_history = max(1, max_history)
+        self._max_history = max_history
         self._settings = settings
         self._settings_key = settings_key
         self._case_sensitive = case_sensitive

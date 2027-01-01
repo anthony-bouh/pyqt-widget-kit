@@ -7,7 +7,10 @@ import sys
 import numpy as np
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import BaseFigureWidget, FigureSettingsPanel, load_stylesheets
+from pyqt_widget_kit import (
+    BaseFigureWidget, Button, CheckBox, FigureSettingsPanel, FlowLayout, HBoxLayout, Label, VBoxLayout,
+    apply_theme, theme_tokens,
+)
 
 
 class BaseFigureDemo(QtWidgets.QWidget):
@@ -16,35 +19,34 @@ class BaseFigureDemo(QtWidgets.QWidget):
         self.setWindowTitle("BaseFigureWidget Demo")
 
         self.figure = BaseFigureWidget()
-        self.figure.set_titles("Signal Preview", "Time (s)", "Amplitude")
+        self.figure.set_titles(title="Signal Preview", x="Time (s)", y="Amplitude")
         self.figure.set_legend_position("top-right")
         self.figure.legend.setColumnCount(2)
         self.figure.line_width = 2
 
         self.settings_panel = FigureSettingsPanel(self.figure)
 
-        self.add_button = QtWidgets.QPushButton("Add Curve")
-        self.region_button = QtWidgets.QPushButton("Add Region")
-        self.clear_button = QtWidgets.QPushButton("Clear")
+        self.add_button = Button("Add Curve", variant="primary")
+        self.region_button = Button("Add Region")
+        self.clear_button = Button("Clear")
 
-        self.styled_button = QtWidgets.QPushButton("Styled Curve")
-        self.update_button = QtWidgets.QPushButton("Update Sine")
-        self.visibility_button = QtWidgets.QPushButton("Toggle Cosine")
-        self.remove_button = QtWidgets.QPushButton("Remove Last")
-        self.range_button = QtWidgets.QPushButton("Focus Range")
-        self.auto_range_button = QtWidgets.QPushButton("Auto Range")
-        self.log_y_check = QtWidgets.QCheckBox("Log Y")
-        self.status_label = QtWidgets.QLabel("Ready")
-        self.status_label.setMinimumWidth(260)
+        self.styled_button = Button("Styled Curve")
+        self.update_button = Button("Update Sine")
+        self.visibility_button = Button("Toggle Cosine")
+        self.remove_button = Button("Remove Last")
+        self.range_button = Button("Focus Range")
+        self.auto_range_button = Button("Auto Range")
+        self.log_y_check = CheckBox("Log Y")
+        self.status_label = Label("Ready", variant="caption")
 
-        controls = QtWidgets.QHBoxLayout()
+        controls = HBoxLayout()
         controls.addWidget(self.settings_panel, 1)
         controls.addWidget(self.add_button)
         controls.addWidget(self.region_button)
         controls.addWidget(self.clear_button)
 
-        feature_controls = QtWidgets.QHBoxLayout()
-        feature_controls.addWidget(QtWidgets.QLabel("Feature tests"))
+        feature_controls = FlowLayout()
+        feature_controls.addWidget(Label("Feature tests", variant="section"))
         feature_controls.addWidget(self.styled_button)
         feature_controls.addWidget(self.update_button)
         feature_controls.addWidget(self.visibility_button)
@@ -52,13 +54,12 @@ class BaseFigureDemo(QtWidgets.QWidget):
         feature_controls.addWidget(self.range_button)
         feature_controls.addWidget(self.auto_range_button)
         feature_controls.addWidget(self.log_y_check)
-        feature_controls.addStretch()
-        feature_controls.addWidget(self.status_label)
 
-        layout = QtWidgets.QVBoxLayout(self)
+        layout = VBoxLayout(self)
         layout.addLayout(controls)
         layout.addLayout(feature_controls)
         layout.addWidget(self.figure)
+        layout.addWidget(self.status_label)
 
         self.add_button.clicked.connect(self._add_curve)
         self.region_button.clicked.connect(self._add_region)
@@ -77,16 +78,16 @@ class BaseFigureDemo(QtWidgets.QWidget):
 
     def _add_initial_data(self) -> None:
         x = np.linspace(0.0, 8.0, 400)
-        self.figure.add_dataset(np.sin(2.0 * np.pi * 0.5 * x), x, name="Sine")
-        self.figure.add_dataset(0.7 * np.cos(2.0 * np.pi * 0.75 * x), x, name="Cosine")
-        self.figure.add_dataset(np.exp(-x / 5.0) * np.sin(2.0 * np.pi * 1.25 * x), x, name="Damped")
+        self.figure.add_dataset(np.sin(2.0 * np.pi * 0.5 * x), x=x, name="Sine")
+        self.figure.add_dataset(0.7 * np.cos(2.0 * np.pi * 0.75 * x), x=x, name="Cosine")
+        self.figure.add_dataset(np.exp(-x / 5.0) * np.sin(2.0 * np.pi * 1.25 * x), x=x, name="Damped")
         self._set_status("Initial curves loaded")
 
     def _add_curve(self) -> None:
         x = np.linspace(0.0, 8.0, 400)
         curve_count = len(self.figure.curves) + 1
         y = np.sin(2.0 * np.pi * (0.2 + curve_count * 0.15) * x) / max(1, curve_count / 2)
-        curve = self.figure.add_dataset(y, x)
+        curve = self.figure.add_dataset(y, x=x)
         if self.log_y_check.isChecked():
             self.figure.set_curve_visible(curve, False)
         self._set_status(f"Added {curve.name()}")
@@ -106,9 +107,9 @@ class BaseFigureDemo(QtWidgets.QWidget):
         y = 0.45 * np.sin(2.0 * np.pi * 1.8 * x)
         curve = self.figure.add_dataset(
             y,
-            x,
+            x=x,
             name="Styled",
-            color="#7f3fbf",
+            color=theme_tokens().accent,
             line_width=3,
             symbol="t",
             marker_size=9,
@@ -128,7 +129,6 @@ class BaseFigureDemo(QtWidgets.QWidget):
             "Sine",
             y=y,
             x=x,
-            color="#0b7285",
             line_width=3,
             symbol=None,
             visible=True,
@@ -170,9 +170,8 @@ class BaseFigureDemo(QtWidgets.QWidget):
             y = np.exp(x / 2.5)
             self.figure.add_dataset(
                 y,
-                x,
+                x=x,
                 name="Log Demo",
-                color="#2b8a3e",
                 line_width=2,
                 symbol=None,
             )
@@ -196,7 +195,7 @@ class BaseFigureDemo(QtWidgets.QWidget):
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
-    app.setStyleSheet(load_stylesheets())
+    apply_theme(app, theme="system", density="compact")
     window = BaseFigureDemo()
     window.show()
     return app.exec()

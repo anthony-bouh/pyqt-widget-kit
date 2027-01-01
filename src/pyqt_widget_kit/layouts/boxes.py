@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from PyQt6 import QtCore, QtWidgets
 
+from .._options import _check_flags
 from ..design.density import _metrics_changed, design_metrics
 
 
@@ -14,6 +15,7 @@ class _LayoutDefaults:
     _outer = False
 
     def __init__(self, parent: QtWidgets.QWidget | None = None, *, sections: bool = False) -> None:
+        _check_flags(sections=sections)
         self._sections = sections
         super().__init__(parent)
         self._update_defaults()

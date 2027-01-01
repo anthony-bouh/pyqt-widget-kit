@@ -7,6 +7,87 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.0.0] - 2027-01-01
+
+### Breaking changes in 6.0
+
+- Import public symbols only from `pyqt_widget_kit`. For example, change
+  `from pyqt_widget_kit.controls import Button` to
+  `from pyqt_widget_kit import Button`. The design, controls, composite and
+  layout packages no longer re-export symbols. Use `from pyqt_widget_kit
+  import icons` for the icon namespace. The gallery and checker are module
+  commands. Implementation modules and their helpers are private.
+- Replace `apply_theme(app, "dark")` with `apply_theme(app, theme="dark")`
+  and `design_metrics("dense")` with `design_metrics(density="dense")`.
+  Pass all `DesignMetrics` fields by keyword. Use `None` to reset an accent
+  or error color. Empty color strings and non-string colors are rejected.
+  Supply a string or `None` for `extra_qss`.
+- Removed `available_stylesheets`, `load_stylesheet`, `load_stylesheets`,
+  `stylesheet_path`, `resource_path` and the public resources module.
+  Leave the host appearance alone by omitting `apply_theme`, or opt into
+  the application theme and put custom rules in `extra_qss`. Use
+  `density="native"` for Qt sizing. The old standalone kit-only stylesheet
+  has no public loader. Use `icons.folder()` for bundled art and pass
+  custom file paths directly. Icon colors accept strings or `QColor`.
+- Widget constructors now have explicit signatures. Keep primary content
+  and structural arguments positional. Name configuration options and use
+  Qt setters for other properties such as `setPlaceholderText()`. For
+  text-first controls, use `LineEdit(parent=host)`, `Label(parent=host)`
+  or `AddButton(parent=host)` when omitting text. This applies to formatted
+  editors, multiline editors, buttons, switches and checkboxes. `CheckBox`
+  is a subclass of `QCheckBox`. Use `isinstance` for Qt type checks.
+  `HorizontalSlider` takes only a parent and starts horizontal.
+- Change `Button(icon, "Save")` to `Button("Save", icon=icon)`. Pass
+  `tooltip=` and `text=` to `IconButton` and `IconMenuButton`. Keep
+  `button_size=`, `icon_size=`, `symbolic=` and `variant=` named.
+  Explicit dimensions must be positive integers. Replace `switch.connect`
+  with `toggled.connect` on `OnOffButton`, `UpDownButton` and
+  `RightLeftButton`. Replace `PillButton.set_selected()` and the
+  `selected` property with `setChecked()`, `isChecked()` and `:checked`.
+- Name `FlowLayout(margin=..., spacing=...)`,
+  `SearchableComboBox(max_visible_items=...)`, `RegexLineEdit(multi_regex_enabled=...)`,
+  and `FileLineEdit(text=...)` or `DirectoryLineEdit(text=...)`. Use
+  `setForcedInvalid(True, reason=message)` on path and regex editors.
+  Combo history and visible row limits must be positive integers. Path
+  history accepts zero to disable it. Use a boolean for `selection_only`,
+  an integer for `empty_index` and integer slider precision. Pass actual
+  booleans for configuration flags, including `notify=` on adapter writes.
+  Replace `AutoWidthComboBox.on_selection_changed` with a
+  `currentIndexChanged` connection. Use `completer().model()` and
+  `textActivated` in place of `pFilterModel` and `on_completer_activated`.
+- Connect `filterChanged()` on both filter editors and read the updated
+  state in the handler. It replaces `regexEnabledChanged`,
+  `caseSensitivityChanged`, `multiRegexEnabledChanged`, `enabledChanged`
+  and `conditionsChanged`. Mode changes no longer repeat `textChanged`.
+  Use `Condition(..., value_pattern=...)`, `RegexSuggestion(pattern,
+  explanation=...)` and `OpenAIRegexAssistant(model=..., timeout=...)`.
+- Pass insertion positions as `addRow(row=i)` or `addRow(text, row=i)`.
+  Give `DynamicRowListWidget` a callable factory. Its rows now use the
+  same values as form adapters. Replace combo row indices with labels,
+  use booleans for checkable buttons, plain strings for multiline editors
+  and lists of labels for pill selections. Combo adapters in the default
+  role require string labels. Use `role="data"` for numeric item IDs.
+- Name plot options in `set_grid(x=..., y=..., alpha=...)` and
+  `set_titles(title=..., x=..., y=...)`. Use `add_dataset(y, x=x)`
+  and `update_curve(curve, y=y, x=x)`. Replace `set_legend_visibility(v)`
+  with `figure.show_legend = v`, `disable_crosshair()` with
+  `enable_crosshair(False)`, `clear_titles()` with `set_titles()` and
+  `ScatterFigureWidget.clear()` with `clear_trace()`. Use exact hyphenated
+  legend corners such as `"top-left"` and pass a horizontal or vertical
+  `Qt.Orientation` to `FigureSettingsPanel`.
+
+### Added
+
+- `API_GROUPS` indexes every root export with selection guidance. Use
+  `Accent`, `ButtonSize`, `SwitchSize`, `RowAction` and `ValueRole` for
+  typed options. Plot dependencies still load only on demand.
+- `theme_tokens()` returns an immutable `ThemeTokens` snapshot shared with
+  QSS substitution. Use `style_role()` for custom widgets and read
+  [the custom painting example](README.md#custom-widgets) for native sizing.
+- `agent_guide_path()` locates the packaged rules and adjacent generated
+  catalog. Run `python -m pyqt_widget_kit.check <paths...>` on downstream
+  code. Mark intentional exceptions with an inline `# kit: allow-raw`.
+
 ## [5.4.0] - 2026-12-30
 
 ### Added
@@ -327,7 +408,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - GitHub Actions test workflow now installs Qt runtime libraries required for
   PyQt6 imports on Ubuntu runners.
 
-[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v5.4.0...HEAD
+[Unreleased]: https://github.com/anthony-bouh/pyqt-widget-kit/compare/v6.0.0...HEAD
+[6.0.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v6.0.0
 [5.4.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.4.0
 [5.3.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.3.0
 [5.2.0]: https://github.com/anthony-bouh/pyqt-widget-kit/releases/tag/v5.2.0

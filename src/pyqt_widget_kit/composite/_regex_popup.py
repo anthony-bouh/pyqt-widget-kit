@@ -12,7 +12,7 @@ from ..controls.combo_boxes import ComboBox
 from ..controls.inputs import LineEdit
 from ..design.metrics import INLINE_MARGIN
 from ..design.typography import Label
-from ..layouts import HBoxLayout, VBoxLayout
+from ..layouts.boxes import HBoxLayout, VBoxLayout
 from ._regex_preview import PreviewJob
 from .regex_assistant import OpenAIRegexAssistant, RegexProvider, RegexRequest
 

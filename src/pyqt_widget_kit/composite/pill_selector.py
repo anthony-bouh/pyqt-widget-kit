@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import QWidget
 
 from ..controls.pills import PillButton
 from ..design.metrics import PILL_MARGIN
-from ..layouts import FlowLayout
+from ..layouts.flow import FlowLayout
 
 SelectionMode = Literal["single", "multi"]
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyqt-widget-kit"
-version = "5.4.0"
+version = "6.0.0"
 description = "Reusable PyQt6 widgets and graph helpers."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,7 +51,10 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-pyqt_widget_kit = ["py.typed", "svg/*.svg", "svg/file-icons/*/*.svg", "styles/*.qss"]
+pyqt_widget_kit = [
+    "py.typed", "svg/*.svg", "svg/file-icons/*/*.svg", "styles/*.qss",
+    "agent/*.md", "agent/*.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

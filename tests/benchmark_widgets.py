@@ -94,7 +94,7 @@ def benchmark_scatter(limit: int | None) -> None:
 
 def main() -> None:
     app = reference_app(require_font=False)
-    apply_theme(app, "light", density="compact")
+    apply_theme(app, theme="light", density="compact")
     print(f"Qt {QtCore.QT_VERSION_STR}, offscreen Fusion, {app.font().family()}, compact, median of three runs")
     for count in (10, 50, 100, 250):
         benchmark_selections(count)

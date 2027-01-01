@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import EllipsisType
 from typing import (
     List,
     Literal,
@@ -18,12 +19,14 @@ import numpy as np
 from PyQt6 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
+from .._options import _check_flags
 from ..controls.buttons import AddButton, ClearButton, IconButton
 from ..controls.combo_boxes import ComboBox
 from ..controls.inputs import LineEdit, SpinBox
 from ..design.density import design_metrics
 from ..design.metrics import TOOLBAR_GAP, TOOLBAR_MARGIN
-from ..layouts import FormLayout, VBoxLayout, equalize_widths
+from ..layouts.boxes import FormLayout, VBoxLayout
+from ..layouts.button_groups import equalize_widths
 
 
 class HDF5DatasetLike(Protocol):
@@ -41,7 +44,6 @@ DatasetInput = np.ndarray | Sequence[float] | HDF5DatasetLike
 ColorInput = str | QtGui.QColor | tuple[int, ...]
 CurveReference = str | pg.PlotDataItem
 FigureMode = Literal["lines", "markers", "lines+markers"]
-_UNSET = object()
 
 
 class FigureSettings(TypedDict, total=False):
@@ -217,6 +219,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
     settingsChanged = QtCore.pyqtSignal(dict)
 
     def __init__(self, parent: Optional[QtWidgets.QWidget] = None, *, plot: Optional[pg.PlotWidget] = None, with_legend: bool = True) -> None:
+        _check_flags(with_legend=with_legend)
         super().__init__(parent)
 
         self.plot: pg.PlotWidget = plot or pg.PlotWidget()
@@ -493,7 +496,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._install_hover_toolbar_filter(button)
 
         self.toolbar_buttons["legend"].setEnabled(self.legend is not None)
-        self._overflow_button = IconButton("svg/dots.svg", "More plot actions", self.hover_toolbar)
+        self._overflow_button = IconButton("svg/dots.svg", self.hover_toolbar, tooltip="More plot actions")
         self._overflow_button.setAccessibleName("More plot actions")
         self._overflow_button.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         self._overflow_menu = QtWidgets.QMenu(self._overflow_button)
@@ -610,7 +613,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self.apply_settings(dialog.settings())
 
     def _toolbar_toggle_legend(self) -> None:
-        self.set_legend_visibility(not self.show_legend)
+        self.show_legend = not self.show_legend
 
     def _toolbar_toggle_grid_x(self) -> None:
         self.set_grid(x=not self.show_grid_x)
@@ -709,11 +712,7 @@ class BaseFigureWidget(QtWidgets.QWidget):
         label.border = pg.mkPen(self.palette().mid().color())
         label.update()
 
-    def set_legend_visibility(self, show: bool) -> None:
-        """Convenience wrapper to toggle legend visibility."""
-        self.show_legend = show
-
-    def set_grid(self, x: Optional[object] = None, y: Optional[object] = None, alpha: Optional[object] = None) -> None:
+    def set_grid(self, *, x: Optional[object] = None, y: Optional[object] = None, alpha: Optional[object] = None) -> None:
         """Update grid visibility and alpha in one call."""
         if x is not None:
             self._show_grid_x = self._coerce_bool(x, "show_grid_x")
@@ -826,20 +825,12 @@ class BaseFigureWidget(QtWidgets.QWidget):
         self._sync_hover_toolbar_buttons()
         self._notify_settings()
 
-    def disable_crosshair(self) -> None:
-        """Hide and disconnect the crosshair."""
-        self.enable_crosshair(False)
-
-    def set_titles(self, title: str = "", x: str = "", y: str = "") -> None:
+    def set_titles(self, *, title: str = "", x: str = "", y: str = "") -> None:
         """Set plot and axis titles in one call."""
         self.plot.setTitle(title)
         self.plot.setLabel("bottom", x)
         self.plot.setLabel("left", y)
         self._notify_settings()
-
-    def clear_titles(self) -> None:
-        """Clear plot and axis titles."""
-        self.set_titles("", "", "")
 
     def set_color_palette(self, palette: Sequence[str]) -> None:
         """Replace the color palette used for new and existing curves."""
@@ -849,22 +840,22 @@ class BaseFigureWidget(QtWidgets.QWidget):
         for curve in self._curves:
             self._style_curve(curve)
 
-    def set_legend_position(self, position: str) -> None:
-        """Move the legend to one of the four corners. Valid values: 'top-left', 'top-right', 'bottom-left', 'bottom-right'."""
-        if not self.legend:
-            return
-
-        pos_key = (position or "").strip().lower().replace("_", "-")
+    def set_legend_position(
+        self, position: Literal["top-left", "top-right", "bottom-left", "bottom-right"],
+    ) -> None:
+        """Move the legend to one of the four corners."""
         anchors = {
             "top-left": ((0, 0), (0, 0), QtCore.QPointF(8, 8)),
             "top-right": ((1, 0), (1, 0), QtCore.QPointF(-8, 8)),
             "bottom-left": ((0, 1), (0, 1), QtCore.QPointF(8, -8)),
             "bottom-right": ((1, 1), (1, 1), QtCore.QPointF(-8, -8)),
         }
-        if pos_key not in anchors:
+        if position not in anchors:
             raise ValueError("position must be one of: top-left, top-right, bottom-left, bottom-right")
 
-        item_pos, parent_pos, offset = anchors[pos_key]
+        if not self.legend:
+            return
+        item_pos, parent_pos, offset = anchors[position]
         self.legend.anchor(itemPos=item_pos, parentPos=parent_pos, offset=offset)
 
     # Public API
@@ -962,8 +953,8 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def add_dataset(
         self,
         y: DatasetInput,
-        x: Optional[DatasetInput] = None,
         *,
+        x: Optional[DatasetInput] = None,
         name: str = "",
         color: Optional[ColorInput] = None,
         line_width: Optional[int] = None,
@@ -1064,14 +1055,14 @@ class BaseFigureWidget(QtWidgets.QWidget):
     def update_curve(
         self,
         curve: CurveReference,
+        *,
         y: Optional[DatasetInput] = None,
         x: Optional[DatasetInput] = None,
-        *,
         name: Optional[str] = None,
-        color: object = _UNSET,
-        line_width: object = _UNSET,
-        symbol: object = _UNSET,
-        marker_size: object = _UNSET,
+        color: ColorInput | None | EllipsisType = ...,
+        line_width: int | None | EllipsisType = ...,
+        symbol: str | None | EllipsisType = ...,
+        marker_size: int | None | EllipsisType = ...,
         visible: Optional[bool] = None,
     ) -> pg.PlotDataItem:
         """Update one curve's data, style, name, or visibility."""
@@ -1103,15 +1094,15 @@ class BaseFigureWidget(QtWidgets.QWidget):
             self._rename_curve(item, name)
 
         style = self._curve_style(item)
-        if color is not _UNSET:
+        if color is not ...:
             style["color"] = color
-        if line_width is not _UNSET:
+        if line_width is not ...:
             style["line_width"] = line_width
-        if symbol is not _UNSET:
+        if symbol is not ...:
             style["symbol"] = symbol
-        if marker_size is not _UNSET:
+        if marker_size is not ...:
             style["marker_size"] = marker_size
-        if any(value is not _UNSET for value in (color, line_width, symbol, marker_size)):
+        if any(value is not ... for value in (color, line_width, symbol, marker_size)):
             self._style_curve(item)
 
         if visible is not None:

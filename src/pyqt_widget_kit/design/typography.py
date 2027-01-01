@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PyQt6 import QtCore, QtWidgets
 
-from .variants import LabelVariant, set_label_variant
+from .variants import LabelVariant, _set_label_variant
 
 
 class Label(QtWidgets.QLabel):
@@ -12,15 +12,13 @@ class Label(QtWidgets.QLabel):
     _heading = False
 
     def __init__(
-        self, text: str | QtWidgets.QWidget = "", parent: QtWidgets.QWidget | None = None,
+        self, text: str = "", parent: QtWidgets.QWidget | None = None,
         *, variant: LabelVariant = "default",
     ) -> None:
-        if isinstance(text, QtWidgets.QWidget):
-            if parent is not None:
-                raise TypeError("Label received two parents")
-            text, parent = "", text
+        if not isinstance(text, str):
+            raise TypeError("Label text must be a string. Use parent= for a parent widget.")
         super().__init__(text, parent)
-        set_label_variant(self, variant)
+        _set_label_variant(self, variant)
         self._heading = variant in ("title", "section")
         if self._heading:
             if parent is not None:

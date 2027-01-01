@@ -18,7 +18,7 @@ from pyqt_widget_kit import (
     apply_theme, restore_theme,
 )
 from pyqt_widget_kit.composite import file_inputs
-from pyqt_widget_kit.resources import _source_icon
+from pyqt_widget_kit._resources import _source_icon
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -95,7 +95,7 @@ def test_point_limit_preserves_sample_identity_and_trims_queue(show):
 
 @pytest.mark.parametrize("density", ["native", "compact", "comfortable"])
 def test_narrow_form_keeps_caret_and_secondary_actions(app, show, density):
-    apply_theme(app, "light", density=density)
+    apply_theme(app, theme="light", density=density)
     panel = QtWidgets.QWidget()
     layout = QtWidgets.QVBoxLayout(panel)
     layout.setContentsMargins(0, 0, 0, 0)
@@ -193,13 +193,13 @@ def test_file_typing_reuses_icons_and_validates_on_submission(app, show, monkeyp
 
 
 def test_icons_follow_palette_state_and_resolution(app, show):
-    apply_theme(app, "light", density="compact")
+    apply_theme(app, theme="light", density="compact")
     file = show(FileLineEdit(text="file.csv", mode="save"))
     button = show(IconButton("svg/folder.svg"))
     assert _source_icon("svg/folder.svg").cacheKey() == _source_icon("svg/folder.svg").cacheKey()
     light = button.icon().pixmap(16, 16).toImage()
     colored = file._icon.pixmap().toImage()
-    apply_theme(app, "dark", density="compact")
+    apply_theme(app, theme="dark", density="compact")
     settle(app)
     dark = button.icon().pixmap(16, 16).toImage()
     assert dark != light and colored != file._icon.pixmap().toImage()

@@ -70,7 +70,7 @@ class PreviewJob(QtCore.QObject):
         if self.request.action == "Explain":
             if not suggestion.explanation.strip():
                 raise ValueError("The provider did not return an explanation.")
-            suggestion = RegexSuggestion(self.request.pattern, suggestion.explanation)
+            suggestion = RegexSuggestion(self.request.pattern, explanation=suggestion.explanation)
         text = suggestion.pattern
         if not isinstance(text, str) or not text.isprintable() or len(text) > 2048:
             raise ValueError("Expected one line of regex with at most 2,048 characters.")

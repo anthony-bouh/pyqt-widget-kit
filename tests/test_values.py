@@ -14,7 +14,7 @@ from PyQt6.QtTest import QSignalSpy, QTest
 from pyqt_widget_kit import (
     DirectoryLineEdit, FileLineEdit, FloatSlider, LineEditListWidget, MultiSelectComboBox, OnOffButton,
     PillSelector, RangeSlider, RegexLineEdit, SearchableComboBox, StarRatingWidget,
-    StringFilterLineEdit, ValueAdapter, value_adapter, values,
+    StringFilterLineEdit, ValueAdapter, value_adapter,
 )
 
 
@@ -67,7 +67,7 @@ def test_large_form_silent_load_reset_and_disposal(app):
 ])
 def test_one_typed_notification_per_change(create, value):
     widget = create()
-    field = values.value_adapter(widget)
+    field = value_adapter(widget)
     spy = QSignalSpy(field.changed)
     field.write(value)
     field.write(value)
@@ -106,6 +106,8 @@ def test_combo_roles_preserve_item_identity_and_custom_text():
     with pytest.raises(ValueError):
         data.write(1)
     assert data.read() == 7
+    with pytest.raises(TypeError, match="combo label"):
+        label.write(0)
     label.write("New entry")
     assert label.read() == "New entry"
 

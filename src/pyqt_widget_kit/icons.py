@@ -10,8 +10,9 @@ from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import QSize
 from PyQt6.QtGui import QIcon
 
+from ._options import _check_size
 from .design.colors import _error_color
-from .resources import _bundled_icon, _file_pixmap, _tinted_pixmap
+from ._resources import _bundled_icon, _file_pixmap, _tinted_pixmap
 
 
 _SVG = Path(__file__).with_name("svg")
@@ -79,10 +80,11 @@ class _Icon:
 
     def __call__(self, *, color: str | QtGui.QColor | None = None, size: int | None = None) -> QIcon:
         """Return a QIcon with an optional fixed color and maximum edge in logical pixels."""
-        if size is not None and (isinstance(size, bool) or not isinstance(size, int) or size <= 0):
-            raise ValueError("Icon size must be a positive integer.")
+        _check_size("Icon size", size)
         rgba = None
         if color is not None:
+            if not isinstance(color, (str, QtGui.QColor)):
+                raise TypeError("Icon color must be a string or QColor")
             tint = QtGui.QColor(color)
             if not tint.isValid():
                 raise ValueError(f"Unknown icon color {color!r}")

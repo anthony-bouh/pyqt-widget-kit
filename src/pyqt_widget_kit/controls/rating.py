@@ -5,7 +5,7 @@ from __future__ import annotations
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from ..resources import _source_icon, _tinted_pixmap
+from .._resources import _source_icon, _tinted_pixmap
 from ..design.metrics import ICON_INSET, INLINE_SPACING
 from ..design.density import _icon_size, design_metrics
 

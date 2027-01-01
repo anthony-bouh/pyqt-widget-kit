@@ -21,6 +21,7 @@ _METRICS = {
         icon_size=18, inline_icon_size=16, padding=9, inner_spacing=8, switch_height=None,
     ),
 }
+_QSS_DEFAULTS = _METRICS["comfortable"]
 
 
 class _LayoutNotifier(QtCore.QObject):
@@ -41,7 +42,7 @@ def _density() -> Density | None:
     return session.density if session else None
 
 
-def design_metrics(density: Density | None = None) -> DesignMetrics | None:
+def design_metrics(*, density: Density | None = None) -> DesignMetrics | None:
     """Get a named profile or the active one. Host and native sizing use Qt."""
     if density is None:
         density = _density()

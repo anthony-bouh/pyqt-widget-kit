@@ -10,9 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtCore, QtWidgets
 
-from pyqt_widget_kit import AddButton, ConfirmButton, apply_theme, restore_theme
-from pyqt_widget_kit.layouts import equalize_widths
-from pyqt_widget_kit.design import design_metrics
+from pyqt_widget_kit import AddButton, ConfirmButton, apply_theme, design_metrics, equalize_widths, restore_theme
 
 
 @pytest.fixture
@@ -50,7 +48,7 @@ def test_equalize_live_kit_and_qt_actions(app):
         host.show()
         check()
         for density in ("dense", "comfortable", "compact", "native"):
-            apply_theme(app, "light", density=density)
+            apply_theme(app, theme="light", density=density)
             check()
         # Even with both dimensions fixed, changing text or icons should resize the group.
         cancel.setFixedHeight(cancel.height())
@@ -97,7 +95,7 @@ def test_groups_can_change_and_survive_deletion_of_first_button(app):
 
 
 def test_minimum_width_override_and_validation(app):
-    apply_theme(app, "dark", density="dense")
+    apply_theme(app, theme="dark", density="dense")
     button = QtWidgets.QPushButton("OK")
     equalize_widths(button, button, minimum_width=0)
     assert button.width() == button.sizeHint().width()

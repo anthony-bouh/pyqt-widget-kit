@@ -8,9 +8,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6 import QtCore, QtWidgets
 
-from pyqt_widget_kit import apply_theme, design_metrics, restore_theme
-from pyqt_widget_kit.design import Label
-from pyqt_widget_kit.layouts import FlowLayout, FormLayout, GridLayout, HBoxLayout, VBoxLayout
+from pyqt_widget_kit import (
+    FlowLayout, FormLayout, GridLayout, HBoxLayout, Label, VBoxLayout, apply_theme, design_metrics, restore_theme,
+)
 
 
 @pytest.fixture
@@ -94,7 +94,7 @@ def test_label_roles_follow_palette_and_parent_font(app):
     host.show()
     try:
         for mode, points in (("dark", 16), ("light", 12)):
-            apply_theme(app, mode, density="dense", error="#ce3344")
+            apply_theme(app, theme=mode, density="dense", error="#ce3344")
             font = host.font()
             font.setPointSize(points)
             host.setFont(font)

@@ -1,16 +1,18 @@
 """Application-wide style, palette restoration and system color scheme tracking."""
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from string import Template
+from types import EllipsisType
 from typing import Literal
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 
-from .design.colors import ACCENTS, THEMES, Theme, _color, _error_color, _foreground, _palette
-from .design.density import DENSITIES, Density, _density, _metrics_changed, design_metrics
-from .design.metrics import DesignMetrics
-from .resources import _render_stylesheet, resource_path
+from .design._tokens import ThemeTokens, _resolve_tokens
+from .design.colors import ACCENTS, THEMES, Accent, Theme, _color, _palette
+from .design.density import DENSITIES, Density, _QSS_DEFAULTS, _density, _metrics_changed, design_metrics
+from ._resources import _render_stylesheet, _resource_path
 
 
 _APPLICATION_SHEETS = (
@@ -19,22 +21,25 @@ _APPLICATION_SHEETS = (
 )
 
 
-def _style_values(
-    metrics: DesignMetrics | None = None, palette: QtGui.QPalette | None = None, error: str | None = None,
-) -> dict[str, str]:
-    """Resolve the same dimensions for named sheets and the full theme."""
-    m = metrics or design_metrics("comfortable")
+def theme_tokens() -> ThemeTokens:
+    """Return the active QSS values, falling back to the host palette outside a theme.
+
+    Before QApplication exists, use the light palette. Native and host sizing
+    use comfortable defaults for QSS dimensions and leave design_metrics() unset.
+    """
     app = QtWidgets.QApplication.instance()
-    if palette is None:
-        palette = app.palette() if isinstance(app, QtWidgets.QApplication) else _palette("light", None)
-    highlight = palette.highlight().color()
-    checked = highlight if _foreground(highlight) == "#ffffff" else highlight.darker(175)
-    # The progress label spans both the filled and empty parts of the track.
-    # Blend toward the base so the same foreground is legible on both.
-    base = palette.base().color()
-    progress = QtGui.QColor.fromRgbF(*(
-        0.4 * accent + 0.6 * surface for accent, surface in zip(highlight.getRgbF(), base.getRgbF())
-    ))
+    session = getattr(app, "_widget_kit_theme", None)
+    if session is not None and session.tokens is not None:
+        return session.tokens
+    palette = app.palette() if isinstance(app, QtWidgets.QApplication) else _palette("light", None)
+    return _resolve_tokens(palette, _QSS_DEFAULTS)
+
+
+def _style_values() -> dict[str, str]:
+    """Combine the active tokens with Qt-specific geometry and SVG paths."""
+    metrics = design_metrics()
+    m = metrics or _QSS_DEFAULTS
+    app = QtWidgets.QApplication.instance()
     # Qt adds the base style's spin frame to the editor hint even under QSS.
     # Measure without a widget so an existing theme cannot affect the result.
     spin_extra = 0
@@ -58,7 +63,6 @@ def _style_values(
                 f"padding: {extra // 2}px 0.85em {extra - extra // 2}px 0.85em;")
     small_icon = m.small_icon_size
     sizes = {
-        "border": m.border_width, "radius": m.border_radius, "pad": m.padding, "gap": m.inner_spacing,
         "button_pad": m.vertical + 1, "tool_pad": m.vertical - 1,
         "spin_top": m.vertical - spin_extra // 2, "spin_bottom": m.vertical - (spin_extra + 1) // 2,
         "vertical": m.vertical, "inner": m.control_height - 2 * (m.vertical + m.border_width),
@@ -67,11 +71,16 @@ def _style_values(
         "scroll": small_icon - 2, "scroll_radius": (small_icon - 2) // 2,
     }
     return {
+        **asdict(theme_tokens()),
         **{key: f"{value}px" for key, value in sizes.items()},
-        "icons": Path(resource_path("svg/check.svg")).resolve().parent.as_posix(),
-        "pill": pill, "checked": checked.name(), "error": error or _error_color(palette),
-        "muted": palette.placeholderText().color().name(), "progress": progress.name(),
+        "icons": Path(_resource_path("svg/check.svg")).resolve().parent.as_posix(),
+        "pill": pill,
     }
+
+
+def _widget_stylesheet() -> str:
+    """Preview just the kit widget rules in the gallery's host-style comparison."""
+    return _render_stylesheet("widgets.qss", _style_values())
 
 
 def _native_borders(style: QtWidgets.QStyle, palette: QtGui.QPalette) -> str:
@@ -115,6 +124,7 @@ class _ThemeSession:
         self.accent: str | None = None
         self.error: str | None = None
         self.extra_qss = ""
+        self.tokens: ThemeTokens | None = None
         self.connection: QtCore.QMetaObject.Connection | None = None
 
     def stop_following(self) -> None:
@@ -134,11 +144,16 @@ class _ThemeSession:
 
     def render(self, app: QtWidgets.QApplication, mode: Literal["light", "dark"]) -> None:
         palette = _palette(mode, self.accent)
-        values = _style_values(design_metrics(self.density), palette, self.error)
-        sheets = ("widgets.qss",) if self.density == "native" else _APPLICATION_SHEETS
+        native = self.density == "native"
+        # Native styles can change the palette's outline color. Publish the
+        # final snapshot before setPalette() delivers widget change events.
+        borders = _native_borders(app.style(), palette) if native else ""
+        self.tokens = _resolve_tokens(palette, design_metrics() or _QSS_DEFAULTS)
+        values = _style_values()
+        sheets = ("widgets.qss",) if native else _APPLICATION_SHEETS
         rules = [_render_stylesheet(name, values) for name in sheets]
-        if self.density == "native":
-            rules.append(_native_borders(app.style(), palette))
+        if native:
+            rules.append(borders)
             # Windows can keep a separate tooltip palette after app.setPalette().
             rules.append("QToolTip { color: palette(text); background: palette(base); border: 1px solid palette(mid); }")
         if self.extra_qss:
@@ -146,16 +161,10 @@ class _ThemeSession:
         _apply_style(app, palette, "\n\n".join(rules))
 
 
-class _Keep:
-    """An omitted color inherits the previous override. None clears it."""
-
-
-_KEEP = _Keep()
-
-
 def apply_theme(
-    app: QtWidgets.QApplication, theme: Theme = "light", *, density: Density | None = None,
-    accent: str | None | _Keep = _KEEP, error: str | None | _Keep = _KEEP, extra_qss: str | None = None,
+    app: QtWidgets.QApplication, *, theme: Theme = "light", density: Density | None = None,
+    accent: Accent | str | None | EllipsisType = ..., error: str | None | EllipsisType = ...,
+    extra_qss: str | None = None,
 ) -> None:
     """Style open and future widgets. System mode follows Qt and defaults to light.
 
@@ -168,14 +177,16 @@ def apply_theme(
         raise ValueError("theme must be 'light', 'dark' or 'system'")
     if density is not None and density not in DENSITIES:
         raise ValueError("density must be 'native', 'dense', 'compact' or 'comfortable'")
+    if extra_qss is not None and not isinstance(extra_qss, str):
+        raise TypeError("extra_qss must be a string")
     previous_density = _density()
     session = getattr(app, "_widget_kit_theme", None) or _ThemeSession(app)
     # Validate both colors before changing the current subscription or palette.
     # Store preset names so a system scheme change resolves the matching shade.
-    selected = session.accent if isinstance(accent, _Keep) else accent
-    if selected and selected not in ACCENTS:
+    selected = session.accent if accent is ... else accent
+    if selected is not None and selected not in ACCENTS:
         selected = _color(selected).name()
-    error_color = session.error if isinstance(error, _Keep) else (_color(error).name() if error else None)
+    error_color = session.error if error is ... else (_color(error).name() if error is not None else None)
     session.accent, session.error = selected, error_color
     session.density = density or session.density
     if extra_qss is not None:

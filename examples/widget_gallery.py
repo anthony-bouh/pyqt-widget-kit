@@ -1,7 +1,7 @@
 """Launch the interactive gallery from an installed or editable checkout."""
 
-from pyqt_widget_kit.gallery import main
+import runpy
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    runpy.run_module("pyqt_widget_kit.gallery", run_name="__main__")

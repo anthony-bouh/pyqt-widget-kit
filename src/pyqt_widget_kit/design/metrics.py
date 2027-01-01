@@ -19,7 +19,7 @@ TOOLBAR_GAP = 3
 PILL_MARGIN = 6
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class DesignMetrics:
     """Shared logical pixels for a density. Qt scales them for the display."""
 

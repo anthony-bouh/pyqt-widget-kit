@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Generic, TypeVar, cast
 
-from PyQt6 import QtGui
+from PyQt6 import QtGui, QtWidgets
 
 from .inputs import LineEdit
 
@@ -37,10 +37,9 @@ class FormattedLineEdit(LineEdit, Generic[_T]):
 
     _placeholder = ""
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        if not self.placeholderText():
-            self.setPlaceholderText(self.tr(self._placeholder))
+    def __init__(self, text: str = "", parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.setPlaceholderText(self.tr(self._placeholder))
         self.setValidator(_FormatValidator(self))
         self.textChanged.connect(self._clear_error)
         if self.text():

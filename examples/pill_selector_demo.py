@@ -6,12 +6,12 @@ import sys
 
 from PyQt6 import QtWidgets
 
-from pyqt_widget_kit import PillSelector, load_stylesheets
+from pyqt_widget_kit import PillSelector, apply_theme
 
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
-    app.setStyleSheet(load_stylesheets())
+    apply_theme(app, theme="system")
     selector = PillSelector()
     selector.setWindowTitle("Pill Selector Demo")
     selector.set_pills(["Python", "Qt", "PyQt6", "Settings", "Widgets"])

@@ -5,7 +5,7 @@ from __future__ import annotations
 import operator
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -29,11 +29,13 @@ _ORDER_OPS = {"<", ">", "<=", ">="}
 
 @dataclass
 class Condition:
+    """One parsed key comparison returned by StringFilterLineEdit.conditions()."""
+
     key_pattern: re.Pattern
     op: str
     value: Any
     is_numeric: bool
-    value_pattern: re.Pattern | None = None
+    value_pattern: re.Pattern | None = field(default=None, kw_only=True)
 
 
 def normalize_extensions(extensions: Sequence[str] | str) -> tuple[str, ...]:

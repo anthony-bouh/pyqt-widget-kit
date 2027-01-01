@@ -194,7 +194,7 @@ class _NumericSlider(QtWidgets.QWidget):
         self._size_editors()
 
     def _set_precision(self, decimals: int, step: float | None) -> None:
-        if not 0 <= decimals <= 15:
+        if type(decimals) is not int or not 0 <= decimals <= 15:
             raise ValueError("decimals must be between 0 and 15")
         quantum = 10.0 ** -decimals
         if step is None:

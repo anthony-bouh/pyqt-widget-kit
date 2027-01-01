@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from PyQt6 import QtCore, QtWidgets
 
+from ._options import _check_flags
 from .composite._input_frame import InputFrame
 from .composite.list_widgets import LineEditListWidget
 from .controls.combo_boxes import SearchableComboBox
@@ -17,10 +18,10 @@ from .composite.pill_selector import PillSelector
 from .controls.rating import StarRatingWidget
 from .composite.sliders import FloatSlider, RangeSlider
 
-Role = Literal["value", "data"]
+ValueRole = Literal["value", "data"]
 
 
-def _change_signal(widget: QtWidgets.QWidget, role: Role) -> QtCore.pyqtBoundSignal:
+def _change_signal(widget: QtWidgets.QWidget, role: ValueRole) -> QtCore.pyqtBoundSignal:
     if role not in ("value", "data"):
         raise ValueError(f"Unknown value role {role!r}")
     if isinstance(widget, QtWidgets.QComboBox):
@@ -40,8 +41,7 @@ def _change_signal(widget: QtWidgets.QWidget, role: Role) -> QtCore.pyqtBoundSig
     raise TypeError(f"Unsupported value widget: {type(widget).__name__}")
 
 
-def _read_value(widget: QtWidgets.QWidget, role: Role | None = None) -> Any:
-    """The internal None role preserves the 4.0 dynamic-row wire format."""
+def _read_value(widget: QtWidgets.QWidget, role: ValueRole = "value") -> Any:
     if isinstance(widget, LineEditListWidget):
         return widget.to_list()
     if isinstance(widget, RangeSlider):
@@ -50,17 +50,14 @@ def _read_value(widget: QtWidgets.QWidget, role: Role | None = None) -> Any:
         return widget.selectedItems()
     if isinstance(widget, QtWidgets.QComboBox):
         return widget.currentData() if role == "data" else widget.currentText()
-    if isinstance(widget, QtWidgets.QCheckBox):
+    if isinstance(widget, QtWidgets.QAbstractButton) and widget.isCheckable():
         return widget.isChecked()
     if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
         return widget.value()
-    if role is not None:
-        if isinstance(widget, QtWidgets.QAbstractButton):
-            return widget.isChecked()
-        if isinstance(widget, PillSelector):
-            return widget.selected_pills()
-        if isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)):
-            return widget.toPlainText()
+    if isinstance(widget, PillSelector):
+        return widget.selected_pills()
+    if isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)):
+        return widget.toPlainText()
     if hasattr(widget, "text"):
         return widget.text()
     if hasattr(widget, "value"):
@@ -68,7 +65,7 @@ def _read_value(widget: QtWidgets.QWidget, role: Role | None = None) -> Any:
     return str(widget)
 
 
-def _set_combo(widget: QtWidgets.QComboBox, value: Any, role: Role | None) -> None:
+def _set_combo(widget: QtWidgets.QComboBox, value: Any, role: ValueRole) -> None:
     if role == "data":
         index = widget.findData(value)
         # QVariant comparisons can equate 0, False and "0". Preserve Python IDs.
@@ -76,28 +73,25 @@ def _set_combo(widget: QtWidgets.QComboBox, value: Any, role: Role | None) -> No
             index = next((i for i in range(widget.count()) if _equal(widget.itemData(i), value)), -1)
         if index < 0:
             raise ValueError(f"Unknown combo box data {value!r}")
-    elif role is None and isinstance(value, int):
-        # Dynamic rows have always accepted an index as well as a label.
-        if not -1 <= value < widget.count():
-            raise ValueError(f"Unknown combo box index {value}")
-        index = value
+    elif not isinstance(value, str):
+        raise TypeError("Expected a combo label. Use role='data' for item IDs.")
     elif isinstance(widget, SearchableComboBox) and widget.isSelectionOnly():
-        label = str(value).strip()
+        label = value.strip()
         index = widget.findText(label, QtCore.Qt.MatchFlag.MatchFixedString) if label else widget.emptyIndex()
         if label and index < 0:
             raise ValueError(f"Unknown combo box value {value!r}")
     else:
-        index = widget.findText(str(value))
+        index = widget.findText(value)
         if index < 0:
             if widget.isEditable():
-                widget.setEditText(str(value))
+                widget.setEditText(value)
                 return
             if value:
                 raise ValueError(f"Unknown combo box value {value!r}")
     widget.setCurrentIndex(index)
 
 
-def _write_value(widget: QtWidgets.QWidget, value: Any, role: Role | None = None) -> None:
+def _write_value(widget: QtWidgets.QWidget, value: Any, role: ValueRole = "value") -> None:
     if isinstance(widget, LineEditListWidget):
         widget.from_list(value)
     elif isinstance(widget, RangeSlider):
@@ -111,7 +105,7 @@ def _write_value(widget: QtWidgets.QWidget, value: Any, role: Role | None = None
         if not set(value).issubset(widget.items()):
             raise ValueError(f"Unknown option in {value!r}")
         widget.setSelectedItems(value)
-    elif role is not None and isinstance(widget, PillSelector):
+    elif isinstance(widget, PillSelector):
         if isinstance(value, str) or not isinstance(value, Sequence):
             raise TypeError("Expected a sequence of pill labels")
         widget.set_selected_pills(list(value))
@@ -127,11 +121,9 @@ def _write_value(widget: QtWidgets.QWidget, value: Any, role: Role | None = None
             widget.setValue(int(number))
         else:
             widget.setValue(number)
-    elif isinstance(widget, QtWidgets.QCheckBox) or (
-        role is not None and isinstance(widget, QtWidgets.QAbstractButton)
-    ):
+    elif isinstance(widget, QtWidgets.QAbstractButton) and widget.isCheckable():
         widget.setChecked(bool(value))
-    elif role is not None and isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)):
+    elif isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)):
         widget.setPlainText(str(value))
     elif hasattr(widget, "setText"):
         widget.setText(str(value))
@@ -148,7 +140,7 @@ class ValueAdapter(QtCore.QObject):
 
     changed = QtCore.pyqtSignal(object)
 
-    def __init__(self, widget: QtWidgets.QWidget, *, role: Role = "value") -> None:
+    def __init__(self, widget: QtWidgets.QWidget, *, role: ValueRole = "value") -> None:
         signal = _change_signal(widget, role)
         super().__init__(widget)
         self._role = role
@@ -161,6 +153,7 @@ class ValueAdapter(QtCore.QObject):
 
     def write(self, value: Any, *, notify: bool = True) -> None:
         """Update the widget normally. notify=False mutes only this adapter."""
+        _check_flags(notify=notify)
         if _equal(self.read(), value):
             return
         with nullcontext() if notify else QtCore.QSignalBlocker(self):
@@ -175,7 +168,7 @@ class ValueAdapter(QtCore.QObject):
             self.changed.emit(value)
 
 
-def value_adapter(widget: QtWidgets.QWidget, *, role: Role = "value") -> ValueAdapter:
+def value_adapter(widget: QtWidgets.QWidget, *, role: ValueRole = "value") -> ValueAdapter:
     """Return a widget-owned adapter. Use role='data' for combo box item IDs."""
     for child in widget.children():
         if isinstance(child, ValueAdapter) and child._role == role:

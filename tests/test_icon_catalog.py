@@ -46,7 +46,7 @@ def test_factories_read_artwork_only_when_drawn(app):
 
 
 def test_icons_follow_application_palette_in_existing_qt_controls(app):
-    kit.apply_theme(app, "light")
+    kit.apply_theme(app, theme="light")
     try:
         button = QtWidgets.QPushButton()
         button.setIcon(icons.folder())
@@ -59,7 +59,7 @@ def test_icons_follow_application_palette_in_existing_qt_controls(app):
         sources = (button.icon(), action.icon(), window.windowIcon(), colored, mono, fixed)
         light = [icon.pixmap(24, 24).toImage() for icon in sources]
         assert light[3] != light[4]
-        kit.apply_theme(app, "dark")
+        kit.apply_theme(app, theme="dark")
         dark = [icon.pixmap(24, 24).toImage() for icon in sources]
         assert all(a != b for a, b in zip(light[:-1], dark[:-1]))
         assert light[-1] == dark[-1]

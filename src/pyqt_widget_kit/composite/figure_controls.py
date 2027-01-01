@@ -8,7 +8,7 @@ from ..controls.combo_boxes import ComboBox
 from ..controls.inputs import CheckBox, SpinBox
 from ..design.density import _layout_spacing
 from ..design.typography import Label
-from ..layouts import FlowLayout
+from ..layouts.flow import FlowLayout
 from .graph import BaseFigureWidget
 
 
@@ -19,6 +19,8 @@ class FigureSettingsPanel(QtWidgets.QWidget):
         self, figure: BaseFigureWidget, parent: QtWidgets.QWidget | None = None,
         *, orientation: QtCore.Qt.Orientation = QtCore.Qt.Orientation.Horizontal,
     ) -> None:
+        if orientation not in (QtCore.Qt.Orientation.Horizontal, QtCore.Qt.Orientation.Vertical):
+            raise ValueError("orientation must be Horizontal or Vertical")
         super().__init__(parent)
         self.figure = figure
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)

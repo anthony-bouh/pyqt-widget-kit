@@ -10,7 +10,7 @@ from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 
-from pyqt_widget_kit import DynamicRowListWidget, StarRatingWidget, apply_theme, restore_theme, controls
+from pyqt_widget_kit import DynamicRowListWidget, StarRatingWidget, apply_theme, restore_theme
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -34,7 +34,6 @@ def center(widget, column):
 
 
 def test_default_and_custom_star_counts():
-    assert controls.StarRatingWidget is StarRatingWidget
     default = StarRatingWidget()
     assert (default.minimum(), default.maximum(), default.value()) == (0, 5, 0)
     parent = QtWidgets.QWidget()
@@ -99,7 +98,7 @@ def test_keyboard_rtl_and_disabled(rating):
 def test_rating_respects_palette_scaling_and_signal_blocking(app, rating):
     changed = QSignalSpy(rating.valueChanged)
     for mode, density in (("dark", "compact"), ("light", "comfortable"), ("dark", "native")):
-        apply_theme(app, mode, density=density)
+        apply_theme(app, theme=mode, density=density)
         rating.adjustSize()
         app.processEvents()
         with QtCore.QSignalBlocker(rating):

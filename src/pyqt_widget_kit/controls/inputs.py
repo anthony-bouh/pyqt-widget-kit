@@ -1,8 +1,11 @@
 """Ordinary Qt editors with shared validation feedback and wheel handling."""
 
+from __future__ import annotations
+
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox as CheckBox
+
+from ..styles._roles import _repolish
 
 
 def set_invalid(widget: QtWidgets.QWidget, invalid: bool) -> None:
@@ -10,10 +13,7 @@ def set_invalid(widget: QtWidgets.QWidget, invalid: bool) -> None:
     if bool(widget.property("invalid")) == invalid:
         return
     widget.setProperty("invalid", invalid)
-    style = widget.style()
-    style.unpolish(widget)
-    style.polish(widget)
-    widget.update()
+    _repolish(widget)
 
 
 class _ValidationState:
@@ -30,6 +30,9 @@ class _ValidationState:
 class _WheelField(_ValidationState):
     _wheel_enabled = True
     _restore_wheel_focus = False
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
 
     def isWheelEnabled(self) -> bool:
         return self._wheel_enabled
@@ -53,15 +56,27 @@ class _WheelField(_ValidationState):
             event.ignore()
 
 
-class LineEdit(_ValidationState, QtWidgets.QLineEdit):
+class _TextWidget:
+    def __init__(self, text: str = "", parent: QtWidgets.QWidget | None = None) -> None:
+        # Select the text overload explicitly, including for QPushButton subclasses.
+        if not isinstance(text, str):
+            raise TypeError("text must be a string. Use parent= for a parent widget.")
+        super().__init__(text, parent)
+
+
+class CheckBox(_TextWidget, QtWidgets.QCheckBox):
+    """Checkable option with Qt's checked state and toggled signal."""
+
+
+class LineEdit(_TextWidget, _ValidationState, QtWidgets.QLineEdit):
     """Single-line text input with optional error feedback."""
 
 
-class TextEdit(_ValidationState, QtWidgets.QTextEdit):
+class TextEdit(_TextWidget, _ValidationState, QtWidgets.QTextEdit):
     """Rich text editor with optional error feedback."""
 
 
-class PlainTextEdit(_ValidationState, QtWidgets.QPlainTextEdit):
+class PlainTextEdit(_TextWidget, _ValidationState, QtWidgets.QPlainTextEdit):
     """Plain text editor with optional error feedback."""
 
 

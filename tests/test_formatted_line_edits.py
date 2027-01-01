@@ -80,7 +80,7 @@ def test_constructor_adapter_and_display_round_trip(create, entry, display, expe
 def test_bad_entry_then_enter_and_tab(app, create, bad, entry, display):
     form = QtWidgets.QWidget()
     layout = QtWidgets.QVBoxLayout(form)
-    field = create(form)
+    field = create(parent=form)
     layout.addWidget(field)
     layout.addWidget(QtWidgets.QLineEdit())
     form.show()
@@ -180,7 +180,8 @@ def test_custom_field_can_reuse_commit_behavior():
                 raise ValueError("Expected letters")
             return text.upper(), text.upper()
 
-    field = CodeEdit(placeholderText="Code")
+    field = CodeEdit()
+    field.setPlaceholderText("Code")
     assert field.placeholderText() == "Code"
     QTest.keyClicks(field, " ab ")
     assert field.text() == " ab " and field.value() == "AB"

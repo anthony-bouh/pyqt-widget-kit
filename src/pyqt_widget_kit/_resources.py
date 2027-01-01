@@ -12,7 +12,7 @@ from PyQt6.QtCore import QSize
 from PyQt6.QtGui import QIcon
 
 
-def resource_path(path: str | Path) -> str:
+def _resource_path(path: str | Path) -> str:
     """Return a filesystem path for a bundled resource or local file.
 
     Existing absolute or relative paths are returned first. Package resources
@@ -41,7 +41,7 @@ def _bundled_icon(path: str) -> QIcon:
 
 def _source_icon(name: str) -> QIcon:
     """Share SVG engines for bundled assets. Local overrides can change on disk."""
-    path = resource_path(name)
+    path = _resource_path(name)
     if Path(path).is_relative_to(Path(__file__).parent / "svg"):
         return QIcon(_bundled_icon(path))
     return QIcon(path)
@@ -87,41 +87,6 @@ def _tinted_pixmap(
     return pixmap
 
 
-def stylesheet_path(name: str = "widgets.qss") -> str:
-    """Return the filesystem path for a bundled QSS stylesheet."""
-
-    return resource_path(f"styles/{name}")
-
-
 def _render_stylesheet(name: str, values: dict[str, str]) -> str:
     resource = files(__package__).joinpath("styles", name)
-    if not resource.is_file():
-        available = ", ".join(available_stylesheets()) or "none"
-        raise FileNotFoundError(f"Unknown stylesheet {name!r}. Available stylesheets: {available}")
     return Template(resource.read_text(encoding="utf-8")).substitute(values)
-
-
-def load_stylesheet(name: str = "widgets.qss") -> str:
-    """Render a bundled stylesheet, resolving metrics and SVG paths."""
-    return load_stylesheets(name)
-
-
-def load_stylesheets(*names: str) -> str:
-    """Read and join multiple bundled QSS stylesheets.
-
-    With no names, only kit widgets are styled. Explicit names are applied
-    in the supplied order.
-    """
-    from .theme import _style_values
-
-    values = _style_values()
-    return "\n\n".join(_render_stylesheet(name, values) for name in names or ("widgets.qss",))
-
-
-def available_stylesheets() -> list[str]:
-    """Return bundled QSS stylesheet names."""
-
-    styles = files(__package__).joinpath("styles")
-    if not styles.is_dir():
-        return []
-    return sorted(resource.name for resource in styles.iterdir() if resource.name.endswith(".qss"))

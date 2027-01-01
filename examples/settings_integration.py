@@ -7,33 +7,32 @@ import sys
 from PyQt6 import QtGui, QtWidgets
 
 from pyqt_widget_kit import (
-    ConfirmButton, DirectoryLineEdit, FileLineEdit, IconButton, OnOffButton,
-    RegexLineEdit, SearchableComboBox, apply_theme, resource_path, restore_theme, value_adapter,
+    THEMES, Button, ConfirmButton, DirectoryLineEdit, FileLineEdit, FormLayout, HBoxLayout, IconButton,
+    Label, OnOffButton, RegexLineEdit, SearchableComboBox, VBoxLayout, apply_theme, icons,
+    restore_theme, value_adapter,
 )
 
 
 def theme_actions(app: QtWidgets.QApplication) -> QtGui.QActionGroup:
     group = QtGui.QActionGroup(app)
-    for mode in ("system", "light", "dark"):
+    for mode in THEMES:
         action = group.addAction(mode.title())
         action.setData(mode)
         action.setCheckable(True)
         action.setChecked(mode == "system")
-    group.triggered.connect(lambda action: apply_theme(app, action.data(), density="native"))
+    group.triggered.connect(lambda action: apply_theme(app, theme=action.data(), density="native"))
     return group
 
 
 def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
     window = QtWidgets.QWidget()
     window.setWindowTitle(f"Archive settings - {name}")
-    layout = QtWidgets.QVBoxLayout(window)
-    layout.setContentsMargins(18, 16, 18, 16)
-    layout.setSpacing(12)
+    layout = VBoxLayout(window, sections=True)
 
-    header = QtWidgets.QHBoxLayout()
-    header.addWidget(QtWidgets.QLabel(f"<b>{name}</b>"))
+    header = HBoxLayout()
+    header.addWidget(Label(name, variant="section"))
     header.addStretch()
-    theme = QtWidgets.QPushButton("Theme")
+    theme = Button("Theme")
     menu = QtWidgets.QMenu(theme)
     menu.addActions(themes.actions())
     theme.setMenu(menu)
@@ -49,7 +48,7 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
     cache = DirectoryLineEdit(editable=True)
     ocr = OnOffButton(text="Recognize text in images")
     paths = QtWidgets.QWidget()
-    form = QtWidgets.QFormLayout(paths)
+    form = FormLayout(paths)
     form.setContentsMargins(0, 0, 0, 0)
     for label, field in (("Database", archive), ("Local model", model), ("Registry", registry), ("Cache", cache)):
         field.lineEdit().setAccessibleName(label)
@@ -57,13 +56,13 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
     layout.addWidget(paths)
     layout.addWidget(ocr)
 
-    collapse = IconButton(resource_path("svg/chevron-up.svg"), "Hide paths", symbolic=True, variant="flat")
+    collapse = IconButton(icons.chevron_up(), tooltip="Hide paths", variant="flat")
     header.addWidget(collapse)
 
     def toggle_paths() -> None:
         show = paths.isHidden()
         paths.setVisible(show)
-        collapse.setIconSource(resource_path("svg/chevron-up.svg" if show else "svg/chevron-down.svg"))
+        collapse.setIconSource(icons.chevron_up() if show else icons.chevron_down())
         collapse.setToolTip("Hide paths" if show else "Show paths")
         collapse.setAccessibleName(collapse.toolTip())
 
@@ -80,13 +79,13 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
     search.setPlaceholderText("Filter sample documents")
     search.lineEdit().setAccessibleName("Search")
     search.setMaximumWidth(280)
-    filters = QtWidgets.QHBoxLayout()
+    filters = HBoxLayout()
     filters.addWidget(issuer)
     filters.addWidget(search, 1)
     layout.addLayout(filters)
     results = QtWidgets.QListWidget()
     layout.addWidget(results, 1)
-    counter = QtWidgets.QLabel()
+    counter = Label(variant="caption")
     layout.addWidget(counter)
 
     documents = [(42, "Invoice.pdf"), (42, "Contract.pdf"), (0, "Statement.pdf")]
@@ -118,10 +117,10 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
     fields["issuer"] = value_adapter(issuer, role="data")
     saved = dict(database=f"{name.lower()}.sqlite3", model="model.joblib", registry="registry.db",
                  cache="thumbnails", ocr=True, issuer=None)
-    status = QtWidgets.QLabel()
-    footer = QtWidgets.QHBoxLayout()
+    status = Label()
+    footer = HBoxLayout()
     footer.addWidget(status, 1)
-    cancel = QtWidgets.QPushButton("Cancel")
+    cancel = Button("Cancel")
     save = ConfirmButton("Save")
     footer.addWidget(cancel)
     footer.addWidget(save)
@@ -146,7 +145,7 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
         if not archive.text().strip():
             if paths.isHidden():
                 toggle_paths()
-            archive.setForcedInvalid(True, "Enter a database path.")
+            archive.setForcedInvalid(True, reason="Enter a database path.")
             archive.setFocus()
             status.setText("Enter a database path")
             return
@@ -165,8 +164,7 @@ def settings_window(name: str, themes: QtGui.QActionGroup) -> QtWidgets.QWidget:
 
 def main() -> int:
     app = QtWidgets.QApplication(sys.argv)
-    app.setStyle("Fusion")
-    apply_theme(app, "system", density="native")
+    apply_theme(app, theme="system", density="native")
     themes = theme_actions(app)
     windows = [settings_window(name, themes) for name in ("Home", "Work")]
     screen = app.primaryScreen().availableGeometry()

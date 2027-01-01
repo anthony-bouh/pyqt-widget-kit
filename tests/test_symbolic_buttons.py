@@ -49,10 +49,10 @@ def _render(button, scale):
 def test_icon_menu_button_centers_dots_without_an_extra_arrow(app, variant):
     menu = QtWidgets.QMenu()
     menu.addAction("Copy")
-    button = IconMenuButton(menu, "More actions", variant=variant)
+    button = IconMenuButton(menu, tooltip="More actions", variant=variant)
     dots = IconButton("svg/dots.svg", variant=variant)
     for density in ("native", "dense", "compact", "comfortable"):
-        apply_theme(app, "dark", density=density)
+        apply_theme(app, theme="dark", density=density)
         for scale in (1.0, 1.5):
             assert _render(button, scale) == _render(dots, scale)
 
@@ -67,14 +67,14 @@ def test_icon_menu_button_centers_dots_without_an_extra_arrow(app, variant):
 def test_custom_icons_retain_colors_or_follow_live_theme_and_source(app, artwork, scale):
     host = QtWidgets.QWidget()
     row = QtWidgets.QHBoxLayout(host)
-    flat = IconButton(artwork[0], "Expand", symbolic=True, variant="flat")
+    flat = IconButton(artwork[0], tooltip="Expand", symbolic=True, variant="flat")
     original = IconButton(artwork[0])
     for button in (flat, original):
         row.addWidget(button)
     host.show()
     try:
         for theme in ("light", "dark"):
-            apply_theme(app, theme, density="native")
+            apply_theme(app, theme=theme, density="native")
             app.processEvents()
             assert flat.isFlat() and not original.isFlat()
             assert flat.size() == original.size() == QtCore.QSize(22, 22)
@@ -119,7 +119,7 @@ def test_flat_button_feedback_and_keyboard_activation(app, artwork, density):
     host = QtWidgets.QWidget()
     layout = QtWidgets.QHBoxLayout(host)
     first = QtWidgets.QPushButton("First")
-    button = IconButton(artwork[0], "Toggle", variant="flat", symbolic=True)
+    button = IconButton(artwork[0], tooltip="Toggle", variant="flat", symbolic=True)
     button.setCheckable(True)
     layout.addWidget(first)
     layout.addWidget(button)
@@ -136,7 +136,7 @@ def test_flat_button_feedback_and_keyboard_activation(app, artwork, density):
     host.show()
     try:
         for theme in ("light", "dark"):
-            apply_theme(app, theme, density=density)
+            apply_theme(app, theme=theme, density=density)
             app.processEvents()
             first.setFocus()
             app.sendEvent(button, QtCore.QEvent(QtCore.QEvent.Type.Leave))
